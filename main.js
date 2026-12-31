@@ -1,10 +1,10 @@
-// private garden. the words come into focus, the red drops, and the windows start moving.
+// private garden. the words come into focus, then the red drops.
 (() => {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const all = (q, from = document) => [...from.querySelectorAll(q)];
 
   // ---- words: each one in its own span, numbered, so the css can stagger them ----
-  all(".reveal").forEach((p) => {
+  const wrap = (p) => {
     let i = 0;
     const walk = (n) => [...n.childNodes].forEach((c) => {
       if (c.nodeType !== 3) return walk(c);
@@ -18,14 +18,64 @@
       c.replaceWith(f);
     });
     walk(p);
-  });
-  const say = document.querySelector(".say"), bio = document.querySelector(".bio");
+    p.dataset.words = i;
+  };
+  const hide = (p) => { clearTimeout(p.timer); p.classList.remove("go", "done"); p.classList.add("reveal"); };
+  const wave = (p) => {
+    hide(p); void p.offsetWidth; p.classList.add("go");
+    p.timer = setTimeout(() => p.classList.add("done"), p.dataset.words * 20 + 950);
+  };
+  const say = document.querySelector(".say"), bio = document.querySelector(".bio"), first = document.querySelector(".job h2");
+  [say, bio, first].forEach(wrap);
   // the font first, so the words don't change shape halfway. never held up for more than a second
   Promise.race([document.fonts.load('400 40px "Host Grotesk"'), new Promise((r) => setTimeout(r, 1000))])
-    .catch(() => {}).then(() => { say.classList.add("go"); setTimeout(dance, 2300); });
-  new IntersectionObserver((es, o) => es.forEach((e) => {
-    if (e.isIntersecting) { bio.classList.add("go"); o.disconnect(); }
-  }), { threshold: 0.35 }).observe(bio);
+    .catch(() => {}).then(() => { wave(say); document.querySelector(".red").classList.add("open"); });
+  let going = false;
+  const eye = new IntersectionObserver((es) => es.forEach((e) => {
+    if (e.isIntersecting && !going) { wave(bio); eye.disconnect(); }
+  }), { threshold: 0.35 });
+  eye.observe(bio);
+
+  // ---- menu links: the page goes soft, glides, and comes back into focus as it lands ----
+  const words = { top: say, work: first, about: bio };
+  const ease = (t) => (t < 0.5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2);
+  let stop = () => {};
+  const glide = (id) => {
+    stop();
+    const el = document.getElementById(id), p = words[id], from = scrollY;
+    const bar = document.querySelector(".bar").offsetHeight;
+    const end = () => Math.max(0, Math.min(el.getBoundingClientRect().top + scrollY - (id === "top" ? bar : bar - 40), document.documentElement.scrollHeight - innerHeight));
+    const far = Math.abs(end() - from);
+    if (far < 4) return wave(p);
+    const ms = Math.min(1500, 900 + far * 0.16), soft = document.createElement("div");
+    soft.className = "soft"; document.body.append(soft);
+    going = true; hide(p); if (p === bio) eye.disconnect();
+    const t0 = performance.now();
+    let raf, landed = false;
+    const land = () => { if (!landed) { landed = true; wave(p); } };
+    const off = ["wheel", "touchstart", "keydown"];
+    stop = () => { cancelAnimationFrame(raf); soft.remove(); land(); going = false; off.forEach((k) => removeEventListener(k, stop)); stop = () => {}; };
+    off.forEach((k) => addEventListener(k, stop, { passive: true }));   // if you scroll, it's yours
+    const step = (now) => {
+      const t = Math.min(1, Math.max(0, now - t0) / ms);
+      scrollTo(0, from + (end() - from) * ease(t));
+      // soft by a third of the way, sharp again as it stops
+      const s = t < 0.35 ? t / 0.35 : (1 - (t - 0.35) / 0.65) ** 1.4;
+      soft.style.backdropFilter = soft.style.webkitBackdropFilter = `blur(${(s * 9).toFixed(2)}px)`;
+      soft.style.background = `rgba(240, 240, 240, ${(s * 0.6).toFixed(3)})`;
+      if (t > 0.72) land();
+      if (t < 1) raf = requestAnimationFrame(step); else stop();
+    };
+    raf = requestAnimationFrame(step);
+  };
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a || calm || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    const id = a.hash.slice(1);
+    history.replaceState(null, "", id === "top" ? location.pathname : a.hash);
+    glide(id);
+  });
 
   // ---- a stack of pictures with one showing. next() is a hard cut ----
   const stack = (box) => {
@@ -41,71 +91,6 @@
   const seen = (el, fn) => {
     new IntersectionObserver((es) => es.forEach((e) => fn(e.isIntersecting)), { rootMargin: "10% 0px" }).observe(el);
   };
-
-  // ---- the red block ----
-  // each step is where the three windows go: left, top, width, height, in % of the red.
-  // a width of 0 shuts that window. it starts and ends on one picture, dead centre.
-  // nothing too narrow, or it cuts the words off in the ordinary days shots.
-  const WIDE = [
-    [[35, 14, 30, 72], [35, 14, 0, 72], [65, 14, 0, 72]],
-    [[8, 14, 30, 72], [44, 14, 20, 40], [70, 46, 22, 40]],
-    [[8, 50, 18, 36], [32, 14, 36, 72], [74, 14, 18, 40]],
-    [[8, 14, 52, 50], [66, 14, 26, 72], [8, 72, 20, 14]],
-    [[62, 14, 30, 72], [8, 14, 22, 72], [36, 42, 20, 44]],
-    [[20, 14, 60, 72], [20, 14, 0, 72], [80, 14, 0, 72]],
-  ];
-  const TALL = [
-    [[12, 20, 76, 60], [12, 20, 0, 60], [88, 20, 0, 60]],
-    [[8, 8, 50, 38], [64, 8, 28, 22], [30, 52, 62, 40]],
-    [[8, 66, 36, 26], [8, 8, 84, 52], [50, 66, 42, 26]],
-    [[8, 38, 84, 54], [8, 8, 46, 24], [60, 8, 32, 24]],
-    [[8, 36, 84, 28], [8, 8, 40, 22], [52, 70, 40, 22]],
-  ];
-  const red = document.querySelector(".red"), wins = all(".win", red), cut = wins.map(stack);
-  const tall = matchMedia("(max-width: 760px)");
-  let step = 0, here = true, timer;
-  const place = () => {
-    const L = tall.matches ? TALL : WIDE, s = L[step % L.length];
-    wins.forEach((w, i) => ["left", "top", "width", "height"].forEach((k, j) => { w.style[k] = s[i][j] + "%"; }));
-    return s;
-  };
-  const STEP = 2200;
-  function beat() {
-    timer = 0;
-    if (!here || document.hidden) return;
-    step++;
-    const s = place();
-    // they cut at different moments, so there's always one about to change
-    [420, 980, 1500].forEach((ms, i) => setTimeout(() => { if (s[i][2]) cut[i](); }, ms));
-    if (!s[1][2]) setTimeout(cut[0], 1500);           // alone in the middle, it cuts twice
-    timer = setTimeout(beat, STEP);
-  }
-  function dance() {
-    if (calm) { step = 1; place(); return; }
-    const wake = () => { if (here && !document.hidden && !timer) timer = setTimeout(beat, 300); };
-    seen(red, (on) => { here = on; wake(); });
-    document.addEventListener("visibilitychange", wake);
-    wake();
-  }
-  place();
-  tall.addEventListener("change", place);
-
-  // the windows drift away from the cursor, each by its own amount
-  if (!calm && matchMedia("(hover: hover)").matches) {
-    const pull = [-14, 22, -34];
-    let x = 0, y = 0, tx = 0, ty = 0, raf = 0;
-    const drift = () => {
-      x += (tx - x) * 0.07; y += (ty - y) * 0.07;
-      wins.forEach((w, i) => { w.style.setProperty("--mx", (x * pull[i]).toFixed(2)); w.style.setProperty("--my", (y * pull[i]).toFixed(2)); });
-      raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.002 ? requestAnimationFrame(drift) : 0;
-    };
-    const aim = (a, b) => { tx = a; ty = b; if (!raf) raf = requestAnimationFrame(drift); };
-    red.addEventListener("pointermove", (e) => {
-      const r = red.getBoundingClientRect();
-      aim((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
-    });
-    red.addEventListener("pointerleave", () => aim(0, 0));
-  }
 
   // ---- work: clips run while they're on the screen, and the film stills flick past ----
   all(".pic video").forEach((v) => {

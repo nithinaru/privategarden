@@ -22,4 +22,4 @@
 python3 -m http.server 4173
 ```
 
-<p align="center"><sub>Words and projects live in <code>index.html</code>. The moving windows are in <code>main.js</code>.</sub></p>
+<p align="center"><sub>Words and projects live in <code>index.html</code>. The painting is <code>assets/painting.webp</code>.</sub></p>

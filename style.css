@@ -9,7 +9,7 @@
   --glide: cubic-bezier(.76, 0, .18, 1);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html { background: var(--paper); scroll-behavior: smooth; scroll-padding-top: var(--bar); -webkit-text-size-adjust: 100%; }
+html { background: var(--paper); -webkit-text-size-adjust: 100%; }
 body { background: var(--paper); color: var(--ink); font: 400 16px/1.35 "Host Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-decoration: none; }
 a:focus-visible { outline: 2px solid var(--red); outline-offset: 4px; }
@@ -20,14 +20,31 @@ img, video { display: block; }
 .bar { position: sticky; top: 0; z-index: 10; height: var(--bar); padding: 0 var(--edge); display: flex; align-items: center; justify-content: space-between; background: var(--paper); }
 .bar h1 { font: inherit; font-weight: 500; }
 .bar nav { display: flex; gap: 24px; }
-.bar a, .end a, .about li a { transition: color .25s; }
-.bar nav a:hover, .end a:hover, .about li a:hover { color: var(--red); }
 
 /* ---------- words coming into focus ---------- */
 /* main.js wraps each word in .w and numbers it. one soft wave, not word by word */
 .js .reveal .w { opacity: 0; filter: blur(9px); }
 .js .reveal.go .w { animation: focus .9s ease-out calc(var(--i) * 20ms) both; }
 @keyframes focus { from { opacity: 0; filter: blur(9px); } to { opacity: 1; filter: blur(0); } }
+
+/* once they're in, the words are plain text again, so the colour can cross them */
+.js .reveal.done .w { opacity: 1; filter: none; animation: none; }
+
+/* the one hover on the page: a band of colour crosses the word from left to right */
+@media (hover: hover) and (pointer: fine) {
+  .bar a:hover, .say a:hover, .job:hover h2 b, .all:hover, .bio a:hover, .bio b:hover, .about li a:hover, .end a:hover {
+    -webkit-text-fill-color: transparent;
+    background-image: linear-gradient(90deg, transparent 33.33%, #c99bc6 40%, #ee6f58 45%, #e6b950 50%, #b6c8e8 55%, #5c8ee0 60%, transparent 66.67%), linear-gradient(currentColor, currentColor);
+    background-image: linear-gradient(90deg, transparent 33.33%, lab(69 21.6 -14.7) 40%, lab(62.6 48 36.3) 45%, lab(78.8 12.4 59.6) 50%, lab(80.3 -0.3 -17.8) 55%, lab(58.7 1.8 -46.8) 60%, transparent 66.67%), linear-gradient(currentColor, currentColor);
+    background-size: 300% 100%, 100% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    animation: sweep .85s cubic-bezier(.4, 0, .2, 1) both;
+  }
+}
+@keyframes sweep { from { background-position: 100% 0, 0 0; } to { background-position: 0 0, 0 0; } }
+
+/* sits over the page while a menu link is taking you somewhere. main.js softens it and clears it */
+.soft { position: fixed; inset: var(--bar) 0 0; z-index: 9; pointer-events: none; }
 
 /* ---------- the first screen ---------- */
 .top { min-height: calc(100vh - var(--bar)); min-height: calc(100svh - var(--bar)); padding: 0 var(--edge) var(--edge); display: flex; flex-direction: column; }
@@ -37,23 +54,19 @@ img, video { display: block; }
 /* a hairline draws out from the middle, then the red drops from it like a blind */
 .red { position: relative; flex: 1; min-height: 420px; overflow: hidden; background: var(--red); }
 .js .red { clip-path: inset(0 50% calc(100% - 1px) 50%); }
-.js .go + .red { animation: blind 1.5s .35s both; }
+.js .red.open { animation: blind 1.5s .35s both; }
 @keyframes blind {
   0% { clip-path: inset(0 50% calc(100% - 1px) 50%); animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
   38% { clip-path: inset(0 0 calc(100% - 1px) 0); animation-timing-function: var(--glide); }
   100% { clip-path: inset(0 0 0 0); }
 }
-.win { position: absolute; overflow: hidden; left: 35%; top: 14%; width: 30%; height: 72%; translate: calc(var(--mx, 0) * 1px) calc(var(--my, 0) * 1px); }
-.win + .win { width: 0; }
-.js .win { transition: left 1.05s var(--glide), top 1.05s var(--glide), width 1.05s var(--glide), height 1.05s var(--glide); }
-.win img, .flick img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; visibility: hidden; }
-.win img:first-child, .flick img:first-child { visibility: visible; }
-.js .win img, .js .flick img { visibility: hidden; }
-.js .win .on, .js .flick .on { visibility: visible; }
-.js .win .on { animation: push 5s cubic-bezier(.2, .6, .3, 1) both; }
-@keyframes push { from { transform: scale(1.14); } }
+.red img { position: absolute; left: 8%; top: 11%; width: 84%; height: 78%; object-fit: contain; }
 
 /* ---------- work ---------- */
+.flick img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; visibility: hidden; }
+.flick img:first-child { visibility: visible; }
+.js .flick img { visibility: hidden; }
+.js .flick .on { visibility: visible; }
 .work { padding: 72px var(--edge) 0; }
 .job { display: block; margin-bottom: 88px; }
 .pics { display: grid; }
@@ -66,10 +79,10 @@ img, video { display: block; }
 .blue { background: #2340e0; }
 .card { position: absolute; left: 12%; top: 50%; width: 76%; transform: translateY(-50%); }
 .job h2 { padding-top: 16px; font-size: clamp(22px, 2.3vw, 38px); font-weight: 400; line-height: 1.1; letter-spacing: -.03em; }
-.job h2 span { color: var(--grey); transition: color .3s; }
-.job:hover h2 span { color: var(--ink); }
-.all { font-size: clamp(22px, 2.3vw, 38px); line-height: 1.1; letter-spacing: -.03em; border-bottom: 1px solid; transition: color .25s; }
-.all:hover { color: var(--red); }
+.job h2 b { font-weight: 400; }
+.job h2 > span { color: var(--grey); transition: color .3s; }
+.job:hover h2 > span { color: var(--ink); }
+.all { font-size: clamp(22px, 2.3vw, 38px); line-height: 1.1; letter-spacing: -.03em; border-bottom: 1px solid; }
 
 /* a macbook from straight on. everything's sized off its own width (cqw), so it keeps its
    shape on any screen. the recording sits under the notch, on the display's black. */
@@ -82,12 +95,10 @@ img, video { display: block; }
 .deck::before { content: ""; position: absolute; left: 50%; top: 0; width: 14cqw; height: 1.05cqw; margin-left: -7cqw; border-radius: 0 0 1cqw 1cqw; background: linear-gradient(90deg, #7d7f84, #b9bbbf 12%, #c4c6ca 50%, #b9bbbf 88%, #7d7f84); }
 
 /* ---------- about ---------- */
-.about { display: grid; grid-template-columns: 1fr 1fr; gap: 6vw; padding: 150px var(--edge) 120px; }
+.about { display: grid; grid-template-columns: 1fr 1fr; gap: 6vw; padding: 190px var(--edge) 120px; }
 .words { display: flex; flex-direction: column; justify-content: space-between; gap: 56px; }
 .bio { max-width: 27em; font-size: clamp(20px, 1.75vw, 30px); line-height: 1.32; letter-spacing: -.02em; color: #6f6f6f; }
 .bio a, .bio b { color: var(--ink); font-weight: 500; }
-.bio a { transition: color .25s; }
-.bio a:hover { color: var(--red); }
 .about ul { list-style: none; font-size: clamp(18px, 1.4vw, 24px); line-height: 1.45; letter-spacing: -.02em; color: var(--grey); }
 .me { width: 100%; height: auto; }
 
@@ -107,16 +118,14 @@ img, video { display: block; }
   .flip .pic:last-child { order: -1; }
   .full { aspect-ratio: 1; }
   .mac { width: 88%; left: 6%; }
-  .job h2 span { display: block; }
+  .job h2 > span { display: block; }
   .about { grid-template-columns: 1fr; gap: 32px; padding: 80px var(--edge) 72px; }
   .me { order: -1; }
   .words { gap: 32px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
   .js .reveal .w, .js .reveal.go .w { opacity: 1; filter: none; animation: none; }
-  .js .red, .js .go + .red { clip-path: none; animation: none; }
-  .js .win { transition: none; translate: none; }
-  .js .win .on { animation: none; }
+  .js .red, .js .red.open { clip-path: none; animation: none; }
+  a:hover, a:hover b, b:hover { animation: none !important; }
 }
