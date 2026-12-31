@@ -36,17 +36,20 @@ window.SITE = {
   // slug: its page on the main site. kind: the small label on the right.
   // wide and detail: the two pictures, from assets/projects. a name on its own is a clip
   // (name.mp4, with name.webp as its still); one ending in .webp is a picture.
-  // on: "laptop" or "card" sets it on a drawn background, and scene says which one
-  // (curtain, plate or hills, see scenes.js). without them it fills the tile.
+  // on: "laptop" or "card" sets it over a picture, and back is that picture. without them it
+  // fills the tile. the backs are all public domain:
+  //   ark-back: paramount theatre, oakland, by carol m. highsmith (library of congress)
+  //   ordinary-days-back: still life of pears and apples, by lucas luce
+  //   in-gods-country-back: o'leary peak, arizona, by coconino national forest (cc0)
   work: {
     base: "https://nithinaruswamy.com/projects",
     items: [
       { name: "Ark", slug: "animation-archive", kind: "Interface", line: "An interface for 100+ years of hand-made animations",
-        wide: { src: "ark-screen", on: "laptop", scene: "curtain" }, detail: { src: "ark-films.webp" } },
+        wide: { src: "ark-screen", on: "laptop", back: "ark-back.webp" }, detail: { src: "ark-films.webp" } },
       { name: "Ordinary Days", slug: "ordinary-days", kind: "Launch film", line: "Claude's launch video style, cloned 1:1 by Opus 5.6",
-        wide: { src: "ordinary-days" }, detail: { src: "ordinary-days-card", on: "card", scene: "plate" } },
+        wide: { src: "ordinary-days" }, detail: { src: "ordinary-days-card", on: "card", back: "ordinary-days-back.webp" } },
       { name: "In God's Country", slug: "in-gods-country", kind: "Film", line: "Re-edited & rendered an unreleased 2.5 hour Ye film",
-        wide: { src: "in-gods-country" }, detail: { src: "in-gods-country-card.webp", on: "card", scene: "hills" } },
+        wide: { src: "in-gods-country" }, detail: { src: "in-gods-country-card.webp", on: "card", back: "in-gods-country-back.webp" } },
     ],
   },
 };

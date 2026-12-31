@@ -19,28 +19,33 @@
     return n;
   };
 
-  // one picture. it can fill the tile, sit on a laptop, or be a card, the last two on a drawn scene
+  // one picture. it can fill the tile, sit on a macbook, or be a card, the last two over a photo or painting
   function pic(p, row) {
     const box = el("div", "pic " + (p.on || "full")), still = p.src.endsWith(".webp"), path = "assets/projects/" + p.src;
     const m = el(still ? "img" : "video");
     if (still) m.alt = "";
     else { m.muted = m.loop = m.playsInline = true; m.preload = "none"; quiet(m); }
-    row.media.push({ m, still, path });
-    if (p.scene) {
-      box.classList.add("on-" + p.scene);
-      row.scenes.push(window.Scenes.mount(box, p.scene));
+    if (p.back) {
+      const b = el("img");
+      b.alt = "";
+      row.media.push({ m: b, still: true, path: "assets/projects/" + p.back });
+      box.append(b);
     }
+    row.media.push({ m, still, path });
     if (p.on) {
       const hold = el("div", "hold"), screen = el("div", "screen");
-      screen.append(m); hold.append(screen);
-      if (p.on === "laptop") hold.append(el("div", "deck"));
+      screen.append(m);
+      if (p.on === "laptop") {
+        const lid = el("div", "lid");
+        lid.append(screen); hold.append(lid, el("div", "deck"));
+      } else hold.append(screen);
       box.append(hold);
     } else box.append(m);
     return box;
   }
 
   const rows = items.map((it, i) => {
-    const a = el("a", "row"), row = { a, media: [], scenes: [] };
+    const a = el("a", "row"), row = { a, media: [] };
     const top = el("div", "row-top"), pics = el("div", "row-pics");
     a.href = `${S.base}/${it.slug}`;
     top.append(el("span", "row-n", String(i + 1).padStart(2, "0")), sweep("h2", "", it.name), el("span", "row-kind", it.kind));
@@ -69,7 +74,6 @@
     if (calm) return;
     const run = new IntersectionObserver((es) => es.forEach((e) => {
       const r = of(e);
-      r.scenes.forEach((go) => go(e.isIntersecting));
       r.media.forEach(({ m, still }) => {
         if (still || !m.src) return;
         if (e.isIntersecting) m.play().catch(() => {}); else m.pause();

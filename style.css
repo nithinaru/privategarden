@@ -247,22 +247,19 @@ body.scrolled .down { opacity: 0 !important; pointer-events: none; transition: o
 
 .pic { position: relative; min-width: 0; min-height: 0; overflow: hidden; border-radius: 10px; background: #111; }
 .pic img, .pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
-.on-curtain { background: linear-gradient(90deg, #5c1013, #94201f 28%, #a32623 55%, #6b1416); }
-.on-hills { background: #0a1250; }
-.on-plate { background: #c5533f; animation: plates 20s ease-in-out infinite; }   /* the film's own four colours */
-@keyframes plates { 0%, 20%, 100% { background-color: #c5533f; } 25%, 45% { background-color: #459b85; } 50%, 70% { background-color: #f0bb66; } 75%, 95% { background-color: #ad3531; } }
-
 .hold { position: absolute; pointer-events: none; }
 .screen { position: relative; overflow: hidden; background: #000; }
 .card .hold { width: 64%; left: 18%; top: 50%; transform: translateY(-50%); }
 .card .screen { aspect-ratio: 16 / 9; box-shadow: 0 1.2vw 2.6vw rgba(0, 0, 0, .3); }
-.laptop .hold { width: 58%; left: 21%; bottom: 9.5%; }
-.laptop .screen { aspect-ratio: 1.75; border: solid #0c0c0d; border-width: .55vw .5vw .9vw; border-radius: .8vw .8vw 0 0; box-shadow: 0 0 0 1px #48484b, 0 1vw 4vw rgba(20, 0, 0, .5); }
-.deck { position: relative; height: .85vw; margin: 0 -10%; border-radius: .15vw .15vw .9vw .9vw; background: linear-gradient(#d3d3d6, #8d8d92 45%, #55555a); box-shadow: 0 .7vw 1.1vw rgba(15, 0, 0, .6); }
-.deck::before { content: ""; position: absolute; left: 43%; right: 43%; top: 0; height: 38%; border-radius: 0 0 .4vw .4vw; background: #77777c; }
-
-@media (prefers-reduced-motion: reduce) { .on-plate { animation: none; } }
+/* a macbook from straight on, dead centre. everything's sized off its own width (cqw), so it
+   keeps its shape on any screen. the recording sits under the notch, on the display's black. */
+.laptop .hold { width: 74%; left: 13%; top: 50%; transform: translateY(-50%); container-type: inline-size; filter: drop-shadow(0 1.4vw 1.6vw rgba(0, 0, 0, .45)); }
+.lid { position: relative; width: 82cqw; margin: 0 auto; padding: 1.05cqw 1.05cqw 1.5cqw; border-radius: 2.5cqw 2.5cqw 0 0; background: #050505; box-shadow: inset 0 0 0 .2cqw #a9abaf, inset 0 0 0 .32cqw #1b1b1d; }
+.laptop .screen { aspect-ratio: 1.6; border-radius: 1.5cqw 1.5cqw 0 0; }
+.laptop .screen video, .laptop .screen img { object-fit: contain; }
+.lid::after { content: ""; position: absolute; left: 50%; top: 1cqw; width: 8.4cqw; height: 1.7cqw; margin-left: -4.2cqw; border-radius: 0 0 .7cqw .7cqw; background: #050505; }
+.deck { position: relative; height: 2.5cqw; border-radius: .25cqw .25cqw 2.2cqw 2.2cqw / .25cqw .25cqw 1.7cqw 1.7cqw; background: linear-gradient(90deg, rgba(0, 0, 0, .38), transparent 2.5%, rgba(255, 255, 255, .35) 5%, transparent 9%, transparent 91%, rgba(255, 255, 255, .35) 95%, transparent 97.5%, rgba(0, 0, 0, .38)), linear-gradient(#e4e5e8, #c9cbcf 45%, #97999e 72%, #55575b); }
+.deck::before { content: ""; position: absolute; left: 50%; top: 0; width: 14cqw; height: 1.05cqw; margin-left: -7cqw; border-radius: 0 0 1cqw 1cqw; background: linear-gradient(90deg, #7d7f84, #b9bbbf 12%, #c4c6ca 50%, #b9bbbf 88%, #7d7f84); }
 
 /* ---------- footer ---------- */
 .end {
@@ -333,9 +330,7 @@ body.late .end-icon span {
   .work { padding: 2rem 5vw 4vh; }
   .row-pics { grid-template-columns: 1fr; aspect-ratio: 1.45; }
   .pic + .pic { display: none; }
-  .laptop .hold { width: 76%; left: 12%; bottom: 10%; }
-  .laptop .screen { border-width: 1.2vw 1.1vw 1.8vw; border-radius: 1.8vw 1.8vw 0 0; }
-  .deck { height: 1.7vw; margin: 0 -8%; border-radius: .3vw .3vw 1.6vw 1.6vw; }
+  .laptop .hold { width: 86%; left: 7%; }
 }
 
 /* an upright screen: the film keeps its own wide shape, as a band across the middle,
