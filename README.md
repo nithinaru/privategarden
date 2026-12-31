@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://studio.nithinaruswamy.com">
-    <img src="assets/og.png" width="760" alt="Private Garden. A pencil drawing of a three-tier fountain. A Collective by Nithin Aruswamy.">
+    <img src="assets/og.png" width="760" alt="Private Garden. A painting of an angel in a gold frame on a bright blue wall.">
   </a>
 </p>
 

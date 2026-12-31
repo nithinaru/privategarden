@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://studio.nithinaruswamy.com/</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-31</lastmod>
+    <image:image><image:loc>https://studio.nithinaruswamy.com/assets/og.png</image:loc></image:image>
+    <image:image><image:loc>https://studio.nithinaruswamy.com/assets/angel-lit.webp</image:loc></image:image>
+    <image:image><image:loc>https://studio.nithinaruswamy.com/assets/projects/ark-screen.webp</image:loc></image:image>
+    <image:image><image:loc>https://studio.nithinaruswamy.com/assets/projects/bara.webp</image:loc></image:image>
+    <image:image><image:loc>https://studio.nithinaruswamy.com/assets/projects/ordinary-days.webp</image:loc></image:image>
+    <image:image><image:loc>https://studio.nithinaruswamy.com/assets/projects/in-gods-country.webp</image:loc></image:image>
+    <image:image><image:loc>https://studio.nithinaruswamy.com/assets/projects/look-closer.webp</image:loc></image:image>
+    <image:image><image:loc>https://studio.nithinaruswamy.com/assets/projects/lidcordion.webp</image:loc></image:image>
+    <image:image><image:loc>https://studio.nithinaruswamy.com/assets/projects/jewel-city.webp</image:loc></image:image>
+    <image:image><image:loc>https://studio.nithinaruswamy.com/assets/projects/etch.webp</image:loc></image:image>
+    <image:image><image:loc>https://studio.nithinaruswamy.com/assets/projects/celestial.webp</image:loc></image:image>
+    <image:image><image:loc>https://studio.nithinaruswamy.com/assets/projects/db-cooper.webp</image:loc></image:image>
   </url>
 </urlset>

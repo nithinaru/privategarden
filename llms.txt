@@ -1,0 +1,22 @@
+# Private Garden
+
+> Private Garden is a design collective by Nithin Aruswamy, a designer from the San Francisco Bay Area. Interfaces, films and small things for the internet.
+
+## Work
+
+- [Ark](https://nithinaruswamy.com/projects/animation-archive): Interface. An interface for 100+ years of hand-made animations.
+- [Tangible Parts](https://nithinaruswamy.com/projects/bara): Interface. Describe a gadget, get a full circuit board design.
+- [Ordinary Days](https://nithinaruswamy.com/projects/ordinary-days): Launch video. Claude’s launch video style, cloned 1:1 by Opus 5.6.
+- [In God’s Country](https://nithinaruswamy.com/projects/in-gods-country): Film. Re-edited & rendered an unreleased 2.5 hour Ye film.
+- [Look Closer](https://x.com/nithinaru/status/2137731132896719252): Typeface. A font made of real places, seen from space.
+- [Lidcordion](https://nithinaruswamy.com/projects/lidcordion): Instrument. Turned a MacBook into a real working accordion.
+- [Jewel City](https://nithinaruswamy.com/projects/jewel-city): 3D world. San Francisco’s lost city of 1915, rebuilt in 3D.
+- [Etch](https://nithinaruswamy.com/projects/etch): Visualizer. A song visualizer inspired by Ye’s “Out of My Mind”.
+- [Celestial](https://nithinaruswamy.com/projects/celestial): Globe. Live auroras and exploding meteors, on one globe.
+- [Where Did D.B. Cooper Land?](https://nithinaruswamy.com/projects/db-cooper): Simulation. Simulated a 1971 skyjacker’s jump to track him down.
+
+## Links
+
+- [Nithin Aruswamy](https://nithinaruswamy.com): his personal site
+- [X](https://x.com/nithinaru)
+- [Cosmos](https://www.cosmos.so/nithinaru)
