@@ -1,4 +1,4 @@
-// intro sequence: film -> black -> ruler lines -> name -> the light rises as the title moves up
+// intro sequence: film -> black -> ruler lines -> name -> black fades to paper as the title moves up
 (() => {
   const S = window.SITE;
   const $ = (id) => document.getElementById(id);
@@ -374,7 +374,7 @@
 
   // ---- 3. land on the page ----
   // the title was written in white in the middle of a black screen. now it moves up to sit
-  // half cut at the top, and the light rises from the foot of the screen behind it
+  // half cut at the top, and the black eases away to paper behind it
   function finish(instant) {
     if (done) return;
     done = true;
@@ -383,8 +383,8 @@
     tagOff();
     document.body.classList.remove("intro-on");
     document.body.classList.add("live");
-    setTimeout(() => document.dispatchEvent(new Event("pg:live")), instant ? 0 : 950);
     nameEl.classList.remove("card");
+    let wake = 0;
     if (instant) {
       intro.classList.add("gone");
       document.body.classList.add("snap");
@@ -392,12 +392,17 @@
     } else {
       document.body.classList.add("dawn");
       intro.classList.add("lift");
+      wake = 2000;                                  // as long as the fade (.lift in style.css)
       setTimeout(() => {
         intro.classList.add("gone");
         document.body.classList.remove("dawn");
-      }, 1400);
+      }, wake);
     }
-    setTimeout(() => window.Fountain && window.Fountain.start($("fountain")), instant ? 0 : 950);
+    // the fountain and the work wake once the light is up, so nothing makes it stutter
+    setTimeout(() => {
+      if (window.Fountain) window.Fountain.start($("fountain"));
+      document.dispatchEvent(new Event("pg:live"));
+    }, wake);
   }
 
   // the soundtrack runs on under the title, so it's faded out rather than cut
@@ -439,30 +444,22 @@
     if (done) return;
     phase = "rest";
     $("skip").hidden = true;
-    await rule(); if (done) return;
+    await rule();
+    if (done) return;
     finish(false);
   }
 
   // ---- go ----
   buildName();
   fitName();
-  // the film plays on a first visit. after that the page opens on the title, and
-  // "replay intro" (or a ?intro link) brings the film back.
+  // the film plays on a first visit. after that the page opens on the title (a ?intro link
+  // brings the film back).
   let film = true;
-  try {
-    film = !localStorage.getItem("pg-seen") || !!sessionStorage.getItem("pg-replay");
-    sessionStorage.removeItem("pg-replay");
-  } catch (e) {}
+  try { film = !localStorage.getItem("pg-seen"); } catch (e) {}
   if (new URLSearchParams(location.search).has("intro")) {
     film = true;
     try { history.replaceState(null, "", location.pathname); } catch (e) {}
   }
-  document.querySelector(".replay").addEventListener("click", (e) => {
-    e.preventDefault();
-    try { sessionStorage.setItem("pg-replay", "1"); localStorage.removeItem("pg-seen"); } catch (err) {}
-    scrollTo(0, 0);
-    location.reload();
-  });
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   $("down").addEventListener("click", (e) => {
