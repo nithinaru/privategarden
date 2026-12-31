@@ -10,19 +10,7 @@
 
 <br>
 
-<p align="center">
-  <img src="assets/flicker/01.webp" width="19%" alt="">
-  <img src="assets/flicker/05.webp" width="19%" alt="">
-  <img src="assets/flicker/09.webp" width="19%" alt="">
-  <img src="assets/flicker/12.webp" width="19%" alt="">
-  <img src="assets/flicker/15.webp" width="19%" alt="">
-</p>
-
-<p align="center"><sub>WHAT I KEEP RETURNING TO</sub></p>
-
-<br>
-
-<p align="center"><code>film</code> → <code>photos</code> → <code>ruler</code> → <code>title</code> → <code>fountain</code></p>
+<p align="center"><code>film</code> → <code>ruler</code> → <code>title</code> → <code>fountain</code> → <code>work</code></p>
 
 <br>
 

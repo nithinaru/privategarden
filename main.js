@@ -1,4 +1,4 @@
-// intro sequence: film -> card -> flicker -> ruler lines -> name -> hero
+// intro sequence: film -> black -> ruler lines -> name -> the light rises as the title moves up
 (() => {
   const S = window.SITE;
   const $ = (id) => document.getElementById(id);
@@ -69,10 +69,10 @@
   // line to span the page, and start the rise when it scrolls into view
   const endLine = $("end-line"), endBig = $("end-big");
   let li = 0;
-  endLine.querySelectorAll(".w").forEach((w) => {
+  endLine.querySelectorAll(".w, .end-icon").forEach((w) => {
+    if (w.className === "end-icon") return w.style.setProperty("--i", li++);
     w.innerHTML = [...w.textContent].map((c) => `<i style="--i:${li++}">${c}</i>`).join("");
   });
-  endLine.querySelector(".end-icon").style.setProperty("--i", 6);
   async function fitEnd() {
     await document.fonts.ready;
     endBig.style.fontSize = "";
@@ -148,7 +148,6 @@
   $("quote-by").textContent = S.quote.by || "";
   $("x").href = "https://x.com/" + S.x;
   $("x-handle").textContent = "@" + S.x;
-  $("cap").innerHTML = (S.caption || []).map((l) => `<span>${l}</span>`).join("");
   $("bio").innerHTML = (S.bio || []).map((l) => `<span>${l
     .replace(/\[(.+?)\]\((.+?)\)/g, '<a class="hl-me" href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/\*\*(.+?)\*\*/g, '<b class="hl-me">$1</b>')}</span>`).join("");
@@ -264,7 +263,7 @@
     });
   }
 
-  // skip leaves the film and carries on from the photos. the button is only there
+  // skip leaves the film and carries on from the title. the button is only there
   // while the film is.
   let phase = "", leaveFilm = () => {};
   const leftFilm = new Promise((res) => (leaveFilm = res));
@@ -305,96 +304,12 @@
       return;
     }
     reel.classList.remove("on");
-    if (state === "slow") reel.pause();           // too slow, missing or not allowed: straight to the photos
+    if (state === "slow") reel.pause();           // too slow, missing or not allowed: straight to the title
   }
 
-  // ---- 2. shrink to a card ----
-  async function toCard() {
-    intro.classList.add("paper");
-    stage.classList.add("card");
-    await wait(1100);
-  }
-
-  // ---- 3. flicker inside the card ----
-  // the photos start loading with the film, so they are ready when it ends
-  let shots = null;
-  const loadShots = () => (shots = shots || (S.flicker || []).map((src) => { const im = new Image(); im.src = src; im.alt = ""; return im; }));
-
-  async function flicker() {
-    const box = $("flicker");
-    // wait for the photos, but not for ever: after 6s run with the ones that have arrived
-    let frames = loadShots();
-    await Promise.race([Promise.all(frames.map((im) => im.decode().catch(() => {}))), wait(6000)]);
-    frames = frames.filter((im) => im.complete && im.naturalWidth > 0);   // never flash one that failed to load
-    if (!frames.length) { stage.classList.add("out"); return; }
-    reel.classList.remove("on");
-    box.classList.add("on");
-    const counter = $("count");
-    const r = stage.getBoundingClientRect();
-    Object.assign(counter.style, { left: r.left + "px", top: r.top - 20 + "px" });
-    counter.classList.add("on");
-
-    // the construction comes up quickly behind the card: every line starts within
-    // the first second, 41ms apart, so they overlap as they draw
-    const shapes = construction();
-    shapes.forEach((el, j) => setTimeout(() => (el.style.strokeDashoffset = 0), j * 41));
-    $("cap").classList.add("on");
-    const n = Math.max(frames.length, 8);        // a short set loops
-    const pad = (v) => String(v).padStart(2, "0");
-    // starts slow, runs fast through the middle, slows again for the end
-    const beat = (i) => 101 + 432 * Math.pow((Math.cos((2 * Math.PI * i) / (n - 1)) + 1) / 2, 1.4);
-    for (let i = 0; i < n && !done; i++) {
-      const k = i % frames.length;
-      box.replaceChildren(frames[k]);
-      counter.textContent = `${pad(k + 1)} / ${pad(frames.length)}`;
-      await wait(beat(i));
-    }
-    if (done) return;
-    await wait(1200);                             // rest on the last photo
-
-    // hand off: lines pull back in order, the photo and its text ease away
-    shapes.forEach((el, j) => setTimeout(() => { el.style.transitionDuration = ".8s"; el.style.strokeDashoffset = 1; }, j * 35));
-    counter.classList.remove("on");
-    $("cap").classList.remove("on");
-    stage.classList.add("out");
-    await wait(1300);
-    box.replaceChildren();
-    $("fgrid").replaceChildren();
-  }
-
-  // a golden-rectangle construction over the whole screen: the screen is cut at
-  // the golden ratio again and again, each cell gets its circle, then rules and
-  // diagonals run through. drawn in that order.
-  function construction() {
-    const svg = $("fgrid"), W = innerWidth, H = innerHeight;
-    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    const out = [];
-    const add = (tag, attrs) => {
-      const el = document.createElementNS(SVGNS, tag);
-      for (const k in attrs) el.setAttribute(k, attrs[k]);
-      el.setAttribute("pathLength", 1);
-      svg.appendChild(el);
-      out.push(el);
-    };
-    const px = (v) => Math.round(v) + 0.5;
-    const rect = (x0, y0, x1, y1) => add("path", { d: `M${px(x0)} ${px(y0)}H${px(x1)}V${px(y1)}H${px(x0)}Z` });
-    const line = (x1, y1, x2, y2) => add("path", { d: `M${x1} ${y1}L${x2} ${y2}` });
-    const circ = (x0, y0, x1, y1) => add("circle", { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, r: Math.min(x1 - x0, y1 - y0) / 2 });
-    const a = W * 0.617, b = W * 0.773, c = W * 0.695;   // vertical cuts
-    const m = H * 0.625, n = H * 0.75;                    // horizontal cuts
-    const cells = [[0, 0, a, H], [a, 0, W, m], [b, m, W, H], [a, n, b, H], [a, m, c, n], [c, m, b, n]];
-    cells.forEach((r) => rect(...r));
-    circ(W * 0.305 - H / 2, 0, W * 0.305 + H / 2, H);     // the big one, a full screen high
-    cells.slice(1).forEach((r) => circ(...r));
-    line(px(W * 0.227), 0, px(W * 0.227), H); line(px(b), 0, px(b), H);
-    line(0, px(H * 0.25), W, px(H * 0.25)); line(0, px(n), W, px(n));
-    line(0, 0, W, H); line(0, H, W * 0.383, 0); line(a, H, W, 0);
-    return out;
-  }
-
-  // ---- 4. ruler lines, then the type sets onto them ----
+  // ---- 2. ruler lines on black, then the type sets onto them ----
   async function rule() {
-    intro.classList.add("clear");
+    stage.classList.add("out");                   // the film goes, the black stays
     await fitName();
     const fs = parseFloat(getComputedStyle(nameEl).fontSize);
     const chs = [...nameEl.querySelectorAll(".ch")];
@@ -448,46 +363,62 @@
     await wait(30);
     lines.forEach((l, i) => setTimeout(() => (l.style.strokeDashoffset = 0), Math.min(i * 18, 900)));
     guidesEl.classList.add("drawn");
-    await wait(1500);
+    await wait(850);
 
     // ink the type onto the lines
     await inkName();
-    await wait(450);                              // let the finished title sit a moment
+    await wait(300);                              // let the finished title sit a moment
     guidesEl.classList.add("out");
-    await wait(500);
+    await wait(250);
   }
 
-  // ---- 5. land on the page ----
-  // the title was written in the middle of the screen; now it moves up to sit
-  // half cut at the top while the page arrives under it
+  // ---- 3. land on the page ----
+  // the title was written in white in the middle of a black screen. now it moves up to sit
+  // half cut at the top, and the light rises from the foot of the screen behind it
   function finish(instant) {
-    if (done && instant) return;
+    if (done) return;
     done = true;
     late();
-    reel.pause();
+    hush();
     tagOff();
-    intro.classList.add("gone");
     document.body.classList.remove("intro-on");
     document.body.classList.add("live");
-    // after the intro the title moves up first, then the page and the fountain arrive
-    if (instant) document.body.classList.add("snap");
-    setTimeout(() => window.Fountain && window.Fountain.start($("fountain")), instant ? 0 : 1150);
-    if (instant) nameEl.classList.add("still");     // no glide: it is simply there
+    setTimeout(() => document.dispatchEvent(new Event("pg:live")), instant ? 0 : 950);
     nameEl.classList.remove("card");
-    if (instant) nameEl.classList.add("instant", "set");
+    if (instant) {
+      intro.classList.add("gone");
+      document.body.classList.add("snap");
+      nameEl.classList.add("still", "set");          // no glide: it is simply there
+    } else {
+      document.body.classList.add("dawn");
+      intro.classList.add("lift");
+      setTimeout(() => {
+        intro.classList.add("gone");
+        document.body.classList.remove("dawn");
+      }, 1400);
+    }
+    setTimeout(() => window.Fountain && window.Fountain.start($("fountain")), instant ? 0 : 950);
   }
 
-  // the film gets the line to itself first. the photos, the bio and hover faces and the
-  // footer mark are held back until the film has a head start, so a slow connection
-  // is not split thirty ways while the film is trying to begin.
+  // the soundtrack runs on under the title, so it's faded out rather than cut
+  function hush() {
+    if (reel.paused) return;
+    const from = reel.volume, t0 = performance.now();
+    const t = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / 1200);
+      reel.volume = from * (1 - k);
+      if (k === 1) { clearInterval(t); reel.pause(); }
+    }, 40);
+  }
+
+  // the film gets the line to itself first. the bio and hover faces and the
+  // footer mark are held back until it has a head start.
   let lated = false;
   function late() {
     if (lated) return;
     lated = true;
-    loadShots();
     document.body.classList.add("late");
     document.querySelectorAll("link[data-late]").forEach((l) => { if (l.dataset.late !== "hover" || !touch) l.media = "all"; });
-    document.dispatchEvent(new Event("pg:late"));
   }
 
   async function run() {
@@ -502,13 +433,12 @@
     reel.addEventListener("progress", ahead);
     reel.addEventListener("timeupdate", ahead);
     setTimeout(late, 12000);
-    await Promise.race([playReel(), leftFilm]);
+    if (film) await Promise.race([playReel(), leftFilm]);
+    try { localStorage.setItem("pg-seen", "1"); } catch (e) {}
     late();
     if (done) return;
     phase = "rest";
     $("skip").hidden = true;
-    await toCard(); if (done) return;
-    await flicker(); if (done) return;
     await rule(); if (done) return;
     finish(false);
   }
@@ -516,19 +446,27 @@
   // ---- go ----
   buildName();
   fitName();
-  // every load opens with the film, so "replay intro" is a reload from the top.
-  // (an old ?intro link still works, and is tidied out of the address bar.)
+  // the film plays on a first visit. after that the page opens on the title, and
+  // "replay intro" (or a ?intro link) brings the film back.
+  let film = true;
+  try {
+    film = !localStorage.getItem("pg-seen") || !!sessionStorage.getItem("pg-replay");
+    sessionStorage.removeItem("pg-replay");
+  } catch (e) {}
   if (new URLSearchParams(location.search).has("intro")) {
+    film = true;
     try { history.replaceState(null, "", location.pathname); } catch (e) {}
   }
   document.querySelector(".replay").addEventListener("click", (e) => {
     e.preventDefault();
+    try { sessionStorage.setItem("pg-replay", "1"); localStorage.removeItem("pg-seen"); } catch (err) {}
     scrollTo(0, 0);
     location.reload();
   });
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   $("skip").onclick = skip;
+  addEventListener("keydown", (e) => { if (e.key === "Escape") skip(); });
   if (calm) finish(true);
   else run();
 })();
