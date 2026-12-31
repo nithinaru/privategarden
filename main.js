@@ -1,4 +1,4 @@
-// private garden. the words come into focus, then the red drops.
+// private garden. the words come into focus, the painting comes up, and the fountain takes the name's place.
 (() => {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const all = (q, from = document) => [...from.querySelectorAll(q)];
@@ -29,7 +29,7 @@
   [say, bio, first].forEach(wrap);
   // the font first, so the words don't change shape halfway. never held up for more than a second
   Promise.race([document.fonts.load('400 40px "Host Grotesk"'), new Promise((r) => setTimeout(r, 1000))])
-    .catch(() => {}).then(() => { wave(say); document.querySelector(".red").classList.add("open"); });
+    .catch(() => {}).then(() => { wave(say); document.querySelector(".red").classList.add("open"); document.querySelector(".stamp").classList.add("go"); });
   let going = false;
   const eye = new IntersectionObserver((es) => es.forEach((e) => {
     if (e.isIntersecting && !going) { wave(bio); eye.disconnect(); }
@@ -62,7 +62,7 @@
       // soft by a third of the way, sharp again as it stops
       const s = t < 0.35 ? t / 0.35 : (1 - (t - 0.35) / 0.65) ** 1.4;
       soft.style.backdropFilter = soft.style.webkitBackdropFilter = `blur(${(s * 9).toFixed(2)}px)`;
-      soft.style.background = `rgba(240, 240, 240, ${(s * 0.6).toFixed(3)})`;
+      soft.style.background = `rgba(255, 255, 255, ${(s * 0.6).toFixed(3)})`;
       if (t > 0.72) land();
       if (t < 1) raf = requestAnimationFrame(step); else stop();
     };
@@ -91,6 +91,63 @@
   const seen = (el, fn) => {
     new IntersectionObserver((es) => es.forEach((e) => fn(e.isIntersecting)), { rootMargin: "10% 0px" }).observe(el);
   };
+
+  // ---- the painting ----
+  // the next one comes into focus over the last. they change on their own, or when you click
+  const red = document.querySelector(".red"), plate = document.querySelector(".plate"), art = all(".canvas img");
+  let at = 0, tick = 0, here = false;
+  const bring = (k) => { const m = art[k % art.length]; if (m.dataset.src) { m.src = m.dataset.src; delete m.dataset.src; } return m; };
+  const label = (m) => { plate.textContent = m.alt; wrap(plate); wave(plate); };
+  const change = () => {
+    const now = art[at], next = bring(at + 1);
+    if (!next.complete || !next.naturalWidth) return;    // not here yet, so stay on this one
+    art.forEach((m) => m.classList.remove("was", "in"));
+    now.classList.replace("on", "was"); next.classList.add("on", "in");
+    at = (at + 1) % art.length; label(next); bring(at + 1);
+  };
+  const play = () => { clearInterval(tick); if (here && !calm) tick = setInterval(() => { if (!document.hidden) change(); }, 5000); };
+  art[0].classList.add("on");
+  setTimeout(() => label(art[0]), 1400);
+  addEventListener("load", () => bring(1));
+  seen(red, (on) => { here = on; play(); });
+  document.querySelector(".hang").addEventListener("click", () => { change(); play(); });
+
+  // ---- the fountain ----
+  // css carries it up to the header. from there it slides along to the name, and each letter
+  // goes out of focus as it gets close. scroll back up and they come back
+  const stamp = document.querySelector(".stamp"), logo = stamp.firstElementChild, seal = document.querySelector(".seal"), name = document.querySelector(".name");
+  const text = name.textContent; name.setAttribute("aria-label", text); name.textContent = "";
+  const letters = [...text].map((ch) => { const s = document.createElement("span"); s.textContent = ch; s.ariaHidden = "true"; name.append(s); return s; });
+  const clamp = (v) => Math.min(1, Math.max(0, v));
+  const slow = (t) => t * t * t * (t * (6 * t - 15) + 10);     // starts and stops at a standstill
+  let m, p = 0, raf = 0, last = 0;
+  const measure = () => {
+    const s = seal.getBoundingClientRect(), n = name.getBoundingClientRect(), bar = document.querySelector(".bar").offsetHeight;
+    const y = s.top + scrollY + s.height / 2;
+    stamp.style.setProperty("--drop", y - bar + "px");
+    m = { from: s.left, to: n.left - (s.width - 40) / 2 - 2, size: 40 / s.width, w: s.width, stick: y - bar / 2, start: (y - bar / 2) * 0.5, far: (y - bar / 2) * 0.5 + Math.min(420, innerHeight * 0.5),
+      at: letters.map((l) => n.left + l.offsetLeft - letters[0].offsetLeft + l.offsetWidth / 2) };
+  };
+  const draw = () => {
+    const t = slow(p), x = m.from + (m.to - m.from) * t;
+    logo.style.transform = `translate(${x.toFixed(2)}px, -50%) scale(${(1 + (m.size - 1) * slow(clamp(scrollY / m.stick))).toFixed(4)})`;
+    name.classList.toggle("off", p > 0.15);                    // or the hover colour paints the letters back in
+    letters.forEach((s, i) => {
+      const a = clamp(1 - (x + m.w / 2 - m.at[i] - 24) / 90) * clamp((p - 0.15) / 0.3);
+      s.style.opacity = a ? (1 - a).toFixed(3) : ""; s.style.filter = a && a < 1 ? `blur(${(a * 7).toFixed(2)}px)` : "";
+    });
+  };
+  const want = () => clamp((scrollY - m.start) / (m.far - m.start));
+  const chase = (now) => {
+    const dt = Math.min(50, now - last || 16); last = now;
+    p += (want() - p) * (calm ? 1 : 1 - Math.exp(-dt / 110));  // trails the scroll a little, same on any screen
+    if (Math.abs(want() - p) < 0.0004) p = want();
+    draw();
+    raf = p !== want() ? requestAnimationFrame(chase) : 0;
+  };
+  const reset = () => { measure(); p = want(); draw(); };
+  reset(); document.fonts.ready.then(reset); addEventListener("load", reset); addEventListener("resize", reset);
+  addEventListener("scroll", () => { if (!raf) { last = 0; raf = requestAnimationFrame(chase); } }, { passive: true });
 
   // ---- work: clips run while they're on the screen, and the film stills flick past ----
   all(".pic video").forEach((v) => {
