@@ -30,75 +30,78 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=5">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
-  <!-- the faces the page is set in -->
-  <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@300..800&family=IBM+Plex+Mono&family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&display=swap" rel="stylesheet">
-  <!-- the bio face and the four the title letters change to on hover: main.js switches these on
-       once the film has a head start (the hover faces never on a phone) -->
-  <link href="https://api.fontshare.com/v2/css?f[]=erode@400,500,600&display=swap" rel="stylesheet" media="print" data-late>
-  <link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Story+Script&family=Style+Script&family=Workbench&display=swap" rel="stylesheet" media="print" data-late="hover">
-  <noscript><link href="https://api.fontshare.com/v2/css?f[]=erode@400,500,600&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="style.css?v=1231180000">
-  <noscript><style>#intro { display: none; } body { overflow: auto !important; } .under, .garden, .foot { opacity: 1 !important; }</style></noscript>
+  <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=1231200000">
+  <script>document.documentElement.className = "js";</script>
 </head>
-<body class="intro-on">
-  <div class="grain" aria-hidden="true"></div>
+<body>
+  <header class="bar">
+    <h1><a href="#top">Private Garden</a></h1>
+    <nav><a href="#work">Work</a><a href="#about">About</a><a href="https://x.com/nithinaru" target="_blank" rel="noopener">X</a></nav>
+  </header>
 
-  <!-- intro: film -> black -> ruler lines -> name -->
-  <section id="intro" aria-hidden="true">
-    <div id="stage" class="stage">
-      <video id="reel" playsinline preload="auto"></video>
-    </div>
-    <svg id="guides" class="guides"></svg>
-    <button id="skip" class="skip">skip</button>
-    <!-- follows the cursor while the film plays; a click switches the sound -->
-    <div id="tag" class="tag" aria-hidden="true"><span>Audio on</span></div>
-  </section>
+  <main>
+    <section class="top" id="top">
+      <p class="say reveal">Private Garden is a design collective by <a href="#about">Nithin Aruswamy</a>. Interfaces, films and small things for the internet.</p>
+      <!-- the red block. main.js moves the three windows around it and cuts between the shots -->
+      <div class="red" aria-hidden="true">
+        <div class="win"><img src="assets/red/mushroom.webp" alt=""><img src="assets/red/film-73.webp" alt=""><img src="assets/red/pomegranate.webp" alt=""><img src="assets/red/film-99.webp" alt=""><img src="assets/red/moss.webp" alt=""><img src="assets/red/circle.webp" alt=""><img src="assets/red/plate.webp" alt=""><img src="assets/red/film-71.webp" alt=""></div>
+        <div class="win"><img src="assets/red/film-1.webp" alt=""><img src="assets/films/film-89.webp" alt=""><img src="assets/red/film-27.webp" alt=""><img src="assets/red/petal.webp" alt=""><img src="assets/red/film-10.webp" alt=""></div>
+        <div class="win"><img src="assets/red/film-44.webp" alt=""><img src="assets/red/butterfly.webp" alt=""><img src="assets/red/film-71.webp" alt=""><img src="assets/red/circle.webp" alt=""></div>
+      </div>
+    </section>
 
-  <main id="site">
-    <!-- written large in the middle at the end of the intro, then it moves up and sits half cut at the top -->
-    <h1 id="name" class="name card" aria-label="Private Garden"><noscript>Private Garden</noscript></h1>
+    <section class="work" id="work" aria-label="Work">
+      <a class="job" href="https://nithinaruswamy.com/projects/animation-archive">
+        <div class="pics pair">
+          <div class="pic yellow">
+            <div class="mac">
+              <div class="lid"><div class="screen"><video data-src="assets/projects/ark-screen.mp4" poster="assets/projects/ark-screen.webp?v=3" muted loop playsinline preload="none" aria-hidden="true"></video></div></div>
+              <div class="deck"></div>
+            </div>
+          </div>
+          <div class="pic flick"><img src="assets/films/film-41.webp" alt=""><img src="assets/films/film-55.webp" alt=""><img src="assets/films/film-26.webp" alt=""><img src="assets/films/film-80.webp" alt=""><img src="assets/films/film-89.webp" alt=""><img src="assets/films/film-72.webp" alt=""><img src="assets/films/film-48.webp" alt=""><img src="assets/films/film-12.webp" alt=""><img src="assets/films/film-68.webp" alt=""><img src="assets/films/film-14.webp" alt=""></div>
+        </div>
+        <h2>Ark <span>An interface for 100+ years of hand-made animations</span></h2>
+      </a>
 
-    <p class="under"><span class="by">A Collective by <a id="by" class="hl-me" target="_blank" rel="noopener">Nithin Aruswamy</a></span></p>
+      <a class="job" href="https://nithinaruswamy.com/projects/ordinary-days">
+        <div class="pics">
+          <div class="pic full"><video data-src="assets/projects/ordinary-days.mp4?v=3" poster="assets/projects/ordinary-days.webp?v=3" muted loop playsinline preload="none" aria-hidden="true"></video></div>
+        </div>
+        <h2>Ordinary Days <span>Claude&rsquo;s launch video style, cloned 1:1 by Opus 5.6</span></h2>
+      </a>
 
-    <div class="garden">
-      <svg id="fountain" viewBox="12 50 376 334" preserveAspectRatio="xMidYMax meet" role="img" aria-label="A fountain, drawn by hand. Put your cursor in the water."></svg>
-    </div>
+      <a class="job" href="https://nithinaruswamy.com/projects/in-gods-country">
+        <div class="pics pair flip">
+          <div class="pic blue"><img class="card" src="assets/projects/in-gods-country-card.webp" alt=""></div>
+          <div class="pic"><video data-src="assets/projects/in-gods-country.mp4" poster="assets/projects/in-gods-country.webp?v=2" muted loop playsinline preload="none" aria-hidden="true"></video></div>
+        </div>
+        <h2>In God&rsquo;s Country <span>Re-edited &amp; rendered an unreleased 2.5 hour Ye film</span></h2>
+      </a>
 
-    <blockquote class="quote"><p id="quote" class="hl-me"></p><cite id="quote-by"></cite></blockquote>
+      <a class="all" href="https://nithinaruswamy.com/projects">All projects</a>
+    </section>
 
-    <!-- three short lines and a way out, on the right -->
-    <div class="bio">
-      <p id="bio"></p>
-      <a class="btn" id="about"><span class="hl-me">About</span><span aria-hidden="true">→</span></a>
-    </div>
-
-    <a class="foot x" id="x" target="_blank" rel="noopener">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.4 2.5h2.9l8.3 11h-2.9zM13 2.5 8.8 7.2M7 9.2l-4.2 4.3"/></svg>
-      <span id="x-handle"></span>
-    </a>
-    <a class="down" id="down" href="#work" aria-label="Scroll to the work">
-      <svg viewBox="0 0 30 11" aria-hidden="true"><path d="M2 2 15 9 28 2"/></svg>
-    </a>
+    <section class="about" id="about" aria-label="About">
+      <div class="words">
+        <p class="bio reveal">Nithin Aruswamy is a designer from the San Francisco Bay Area. He makes interfaces, films and small things for the internet under the name Private Garden. So far that includes <a href="https://nithinaruswamy.com/projects/animation-archive">Ark</a>, an archive of 100+ years of hand-made animation, and an ad campaign for <b>CapCut Design Studio</b>. He&rsquo;s on a gap year from Cal, building <a href="https://priceflag.org/">Priceflag</a>. Before that he traveled to 50+ countries and wrote a book about it, <a href="https://www.amazon.com/dp/B0DF68HLGD">Jet-Set Teen</a>.</p>
+        <ul>
+          <li><a href="mailto:nithin.alaska@gmail.com">Email</a></li>
+          <li><a href="https://x.com/nithinaru" target="_blank" rel="noopener">Twitter</a></li>
+          <li><a href="https://www.cosmos.so/nithinaru" target="_blank" rel="noopener">Cosmos</a></li>
+        </ul>
+      </div>
+      <img class="me" src="assets/about.webp" width="1200" height="900" alt="Nithin Aruswamy with three friends at dusk" loading="lazy">
+    </section>
   </main>
 
-  <!-- work: numbered rows, a wide picture and a detail. built from config.js by work.js -->
-  <section id="work" class="work" aria-label="Work"></section>
-
-  <!-- footer: the name pressed into the page with the fountain mark between the words -->
-  <footer class="end" id="end">
-    <p class="end-big" id="end-big" aria-label="Private Garden">
-      <span class="end-line" id="end-line" aria-hidden="true">
-        <span class="w">Private</span>
-        <span class="end-icon"><span></span></span>
-        <span class="w">Garden</span>
-      </span>
-    </p>
+  <footer class="end">
+    <span>Private Garden</span>
+    <img src="assets/logo.webp" width="419" height="480" alt="">
+    <a href="#top">Back to top</a>
   </footer>
 
-  <script src="config.js?v=1231180000"></script>
-  <script src="fountain.js?v=1231180000"></script>
-  <script src="main.js?v=1231180000"></script>
-  <script src="work.js?v=1231180000"></script>
+  <script src="main.js?v=1231200000"></script>
 </body>
 </html>

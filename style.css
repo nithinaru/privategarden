@@ -1,339 +1,122 @@
+/* one flat page, one font, one red. */
 :root {
   --paper: #f0f0f0;
   --ink: #111;
-  --chalk: #eee;         /* the title while the screen is black */
-  --rule: #2c2c2c;       /* ruler lines: just off the black */
-  --rule-text: #6a6a6a;
-  --serif: "Source Serif 4", Georgia, serif;
-  --sans: "Host Grotesk", system-ui, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --grey: #8a8a8a;
+  --red: #da2e20;
+  --edge: 20px;                                    /* the margin everything lines up to */
+  --bar: 60px;
+  --glide: cubic-bezier(.76, 0, .18, 1);
 }
-
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { background: var(--paper); color: var(--ink); }
-body { font-family: var(--sans); overflow-x: hidden; -webkit-font-smoothing: antialiased; }
-body.intro-on { overflow: hidden; }
-::selection { background: var(--ink); color: #fff; }   /* selected text: white on black */
-button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-a { color: inherit; }
+html { background: var(--paper); scroll-behavior: smooth; scroll-padding-top: var(--bar); -webkit-text-size-adjust: 100%; }
+body { background: var(--paper); color: var(--ink); font: 400 16px/1.35 "Host Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+a:focus-visible { outline: 2px solid var(--red); outline-offset: 4px; }
+img, video { display: block; }
+::selection { background: var(--red); color: #fff; }
 
-/* a still film grain over the black of the intro. the page itself is flat */
-.grain {
-  position: fixed; inset: 0; z-index: 9999; pointer-events: none;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='2' seed='5' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); background-size: 100px 100px;
-  opacity: .12; mix-blend-mode: screen;
+/* ---------- the bar ---------- */
+.bar { position: sticky; top: 0; z-index: 10; height: var(--bar); padding: 0 var(--edge); display: flex; align-items: center; justify-content: space-between; background: var(--paper); }
+.bar h1 { font: inherit; font-weight: 500; }
+.bar nav { display: flex; gap: 24px; }
+.bar a, .end a, .about li a { transition: color .25s; }
+.bar nav a:hover, .end a:hover, .about li a:hover { color: var(--red); }
+
+/* ---------- words coming into focus ---------- */
+/* main.js wraps each word in .w and numbers it. one soft wave, not word by word */
+.js .reveal .w { opacity: 0; filter: blur(9px); }
+.js .reveal.go .w { animation: focus .9s ease-out calc(var(--i) * 20ms) both; }
+@keyframes focus { from { opacity: 0; filter: blur(9px); } to { opacity: 1; filter: blur(0); } }
+
+/* ---------- the first screen ---------- */
+.top { min-height: calc(100vh - var(--bar)); min-height: calc(100svh - var(--bar)); padding: 0 var(--edge) var(--edge); display: flex; flex-direction: column; }
+.say { max-width: 21em; padding: 28px 0 40px; font-size: clamp(27px, 3.5vw, 60px); line-height: 1.04; letter-spacing: -.035em; color: var(--grey); text-wrap: balance; }
+.say a { color: var(--ink); }
+
+/* a hairline draws out from the middle, then the red drops from it like a blind */
+.red { position: relative; flex: 1; min-height: 420px; overflow: hidden; background: var(--red); }
+.js .red { clip-path: inset(0 50% calc(100% - 1px) 50%); }
+.js .go + .red { animation: blind 1.5s .35s both; }
+@keyframes blind {
+  0% { clip-path: inset(0 50% calc(100% - 1px) 50%); animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
+  38% { clip-path: inset(0 0 calc(100% - 1px) 0); animation-timing-function: var(--glide); }
+  100% { clip-path: inset(0 0 0 0); }
 }
-body.live:not(.dawn) .grain { display: none; }
+.win { position: absolute; overflow: hidden; left: 35%; top: 14%; width: 30%; height: 72%; translate: calc(var(--mx, 0) * 1px) calc(var(--my, 0) * 1px); }
+.win + .win { width: 0; }
+.js .win { transition: left 1.05s var(--glide), top 1.05s var(--glide), width 1.05s var(--glide), height 1.05s var(--glide); }
+.win img, .flick img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; visibility: hidden; }
+.win img:first-child, .flick img:first-child { visibility: visible; }
+.js .win img, .js .flick img { visibility: hidden; }
+.js .win .on, .js .flick .on { visibility: visible; }
+.js .win .on { animation: push 5s cubic-bezier(.2, .6, .3, 1) both; }
+@keyframes push { from { transform: scale(1.14); } }
 
-/* ---------- intro ---------- */
-#intro {
-  position: fixed; inset: 0; z-index: 20;
-  background: #000;
-}
-/* the black eases away to the paper under it */
-#intro.lift { pointer-events: none; animation: lift 2s cubic-bezier(.45, 0, .25, 1) forwards; }
-@keyframes lift { to { opacity: 0; } }
-#intro.gone { display: none; }
+/* ---------- work ---------- */
+.work { padding: 72px var(--edge) 0; }
+.job { display: block; margin-bottom: 88px; }
+.pics { display: grid; }
+.pair { grid-template-columns: 2fr 1fr; aspect-ratio: 2.25; }
+.flip { grid-template-columns: 1fr 2fr; }
+.pic { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #111; }
+.pic > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.full { aspect-ratio: 16 / 9; }
+.yellow { background: #f7c600; }
+.blue { background: #2340e0; }
+.card { position: absolute; left: 12%; top: 50%; width: 76%; transform: translateY(-50%); }
+.job h2 { padding-top: 16px; font-size: clamp(22px, 2.3vw, 38px); font-weight: 400; line-height: 1.1; letter-spacing: -.03em; }
+.job h2 span { color: var(--grey); transition: color .3s; }
+.job:hover h2 span { color: var(--ink); }
+.all { font-size: clamp(22px, 2.3vw, 38px); line-height: 1.1; letter-spacing: -.03em; border-bottom: 1px solid; transition: color .25s; }
+.all:hover { color: var(--red); }
 
-.stage {
-  position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; height: 100dvh;
-  background: #000; overflow: hidden; transition: opacity .4s;
-}
-.stage.out { opacity: 0; }
-.stage video { width: 100%; height: 100%; object-fit: cover; display: none; }
-.stage video.on { display: block; }
-
-/* the title being made, over the ruler lines: for each letter a hairline (.o) draws
-   the outline, the ink (.f) fades in behind it, then the hairline lifts */
-.ink { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 31; pointer-events: none; overflow: visible; }
-.ink .f { fill: var(--chalk); stroke: none; fill-opacity: 0; animation: ink-fill .34s cubic-bezier(.42, 0, 1, 1) calc(var(--n) + .68s) forwards; }
-.ink .o {
-  fill: none; stroke: var(--chalk); stroke-width: .6px; stroke-opacity: .4; stroke-linejoin: round;
-  stroke-dasharray: var(--len); stroke-dashoffset: var(--len);
-  /* the dash is far longer than the outline, so the line itself is done in about 0.6s */
-  animation: ink-draw 1.33s cubic-bezier(.42, 0, .58, 1) var(--n) forwards, ink-line .17s linear calc(var(--n) + 1.36s) forwards;
-}
-@keyframes ink-draw { to { stroke-dashoffset: 0; } }
-@keyframes ink-fill { to { fill-opacity: 1; } }
-@keyframes ink-line { to { stroke-opacity: 0; } }
-
-.guides { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transition: opacity .6s; }
-.guides line { stroke: var(--rule); stroke-width: 1; transition: stroke-dashoffset 1s cubic-bezier(.65,0,.35,1); }
-.guides text { font-family: var(--mono); font-size: 9px; letter-spacing: .12em; fill: var(--rule-text); opacity: 0; transition: opacity .4s; }
-.guides.drawn text { opacity: .8; }
-.guides.out { opacity: 0; }
-
-.skip {
-  position: absolute; right: 1.4rem; bottom: 1.2rem; z-index: 6;
-  font-family: var(--mono); font-size: .7rem; letter-spacing: .2em; text-transform: uppercase;
-  color: #fff; opacity: .75; transition: opacity .2s; padding: .6rem; margin: -.6rem;
-}
-.skip:hover { opacity: 1; }
-
-/* the tag that rides beside the cursor while the film plays and says whether the
-   sound is on. it is placed by main.js, and only shows while the cursor is moving. */
-.tag {
-  position: fixed; left: 0; top: 0; z-index: 7; pointer-events: none;
-  padding: .55em .85em .5em;
-  background: var(--ink); color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, .3);
-  font-family: var(--mono); font-size: .64rem; letter-spacing: .2em; text-transform: uppercase; white-space: nowrap;
-  opacity: 0; transition: opacity .35s, background-color .2s, color .2s;
-}
-.tag.on { opacity: 1; }
-.tag.rest { left: 50%; top: auto; bottom: 13vh; transform: translateX(-50%); }   /* touch screens */
-.tag.off { background: #fff; color: var(--ink); box-shadow: 0 0 0 1px rgba(0, 0, 0, .3); }
-#intro { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-
-/* ---------- name ---------- */
-/* Source Serif 4 at its display optical size, like bharadwhat, a touch heavier and looser.
-   font-size is fitted to the screen width in main.js. */
-.name {
-  font-family: var(--serif); font-weight: 480; font-optical-sizing: auto;
-  font-size: 12vw; line-height: .92; letter-spacing: -.012em;
-  white-space: nowrap; text-align: center; margin: 0;
-  /* rests half cut at the top of the page, above the clear intro layer */
-  position: absolute; left: 0; right: 0; top: 0; z-index: 30;
-  transform: translateY(-.24em);
-  transition: transform 1.25s cubic-bezier(.62, 0, .18, 1);
-  pointer-events: none;
-}
-/* during the intro it is a title card in the middle of the screen */
-.name.card { transform: translateY(calc(50svh - 50%)); }
-.name.still { transition: none; }
-/* white on the black. while the black fades it's blended, so it turns dark as the screen
-   turns light (#dfdfdf over the paper comes out as the ink, #111) */
-body.intro-on .name, body.dawn .name { color: var(--chalk); }
-body.dawn .name { color: #dfdfdf; mix-blend-mode: difference; transition: transform 1.7s cubic-bezier(.6, 0, .12, 1) .1s, color 2s; }
-/* a letter of the title. it stays unseen while the intro draws and inks a copy of it
-   (see .ink), and is simply there once that is done. */
-.ch { position: relative; display: inline-block; }
-.ch .b { opacity: 0; }
-.name.set .ch .b { opacity: 1; }
-/* on the page, each letter of the title changes to another typeface under the cursor */
-/* (only over the letter itself: the box of a letter hangs well below its baseline) */
-.ch .hit { position: absolute; left: 0; right: 0; top: 0; bottom: var(--drop, 24%); }
-body.live .name .ch .hit { pointer-events: auto; cursor: default; }
-@media (hover: hover) and (pointer: fine) and (min-width: 701px) {
-  .name.set .ch:hover .b { opacity: 0; }
-  .name.set .ch:hover .a { opacity: 1; }
-}
-.ch .a {
-  position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
-  opacity: 0; pointer-events: none; line-height: 1;
-}
-.sp { display: inline-block; width: .26em; }
-.probe { display: inline-block; width: 0; height: 0; }
-
-.f-ital   { font-family: var(--serif); font-style: italic; font-weight: 300; }
-.f-black  { font-family: var(--serif); font-weight: 900; }
-.f-script { font-family: "Style Script", cursive; }
-.f-story  { font-family: "Story Script", cursive; }
-.f-bench  { font-family: "Workbench", monospace; font-size: .8em; }
-.f-pixel  { font-family: "Silkscreen", monospace; font-size: .62em; }
-
-/* ---------- hero: the title half cut at the top, the fountain under it ---------- */
-#site {
-  position: relative; height: 100vh; height: 100svh; min-height: 560px; display: flex; flex-direction: column;
-  padding-top: calc(var(--title, 12vw) * .7);   /* the part of the title that shows */
-}
-/* these arrive once the title has moved up to the top (straight away if there was no intro) */
-.under, .garden, .wash, .quote, .bio, .foot, .down { opacity: 0; transition: opacity 1s ease .95s; }
-body.snap .under, body.snap .garden, body.snap .wash, body.snap .quote, body.snap .bio, body.snap .foot, body.snap .down { transition-delay: 0s; }
-body.live .under, body.live .garden, body.live .wash, body.live .quote, body.live .bio, body.live .foot, body.live .down { opacity: 1; }
-
-.under {
-  display: flex; justify-content: flex-end; align-items: baseline; gap: 2rem;
-  padding: 0 3vw; font-size: 14px; letter-spacing: .02em;
-}
-.under a { font-weight: 600; color: inherit; text-decoration: none; }
-/* the title's letter boxes reach down over this line, so it sits above them */
-body.live .under { position: relative; z-index: 31; }
-
-/* the fountain takes everything that is left */
-.garden { flex: 1 1 0; min-height: 0; position: relative; margin: .6rem 0 3.4rem; }
-.garden svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; display: block; overflow: visible; }
-/* the water: a canvas over the whole first screen, so nothing cuts it off. over the drawing, under every word */
-.wash { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
-.quote, .bio, .foot, .down { z-index: 2; }
-
-.quote {
-  position: absolute; left: 3vw; top: 46%; width: min(17rem, 21vw); margin: 0;
-  font-family: var(--serif); font-size: clamp(17px, 1.45vw, 22px); line-height: 1.3; letter-spacing: -.005em;
-}
-.quote p { font-style: italic; }
-.quote .hl { display: block; white-space: normal; cursor: default; }   /* the sweep, over a block that wraps */
-.quote cite {
-  display: block; margin-top: .9rem; font-style: normal;
-  font-family: var(--mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #8a8a8a;
-}
-.quote cite::before { content: "\2014\00a0"; }
-
-/* three lines and a button, on the right, a little lower than the quote */
-/* set in Erode (Fontshare), a chiselled reading serif */
-.bio { position: absolute; right: 3vw; top: 54%; font-family: "Erode", var(--serif); font-size: 16px; line-height: 1.75; letter-spacing: .005em; }
-.bio p span { display: block; white-space: nowrap; }   /* one line each */
-.bio b, .bio p a { font-weight: 600; color: inherit; text-decoration: none; }
-.bio b { cursor: default; }
-.btn {
-  display: inline-flex; align-items: center; gap: .3em; margin-top: .9rem; padding: 2px 10px;
-  background: #e2e2e2; color: var(--ink); font-weight: 500; text-decoration: none;
-}
-
-/* the one hover effect on the page: on About and the bold names, a band of colour
-   crosses the word from left to right. nothing grows or moves. */
-.hl { position: relative; display: inline-block; white-space: nowrap; vertical-align: top; }
-.hl-grad {
-  position: absolute; inset: 0; opacity: 0; pointer-events: none; user-select: none;
-  color: transparent; -webkit-text-fill-color: transparent;
-  background-image: linear-gradient(90deg, transparent 0%, transparent 33.33%,
-    #c99bc6 40%, #ee6f58 45%, #e6b950 50%, #b6c8e8 55%, #5c8ee0 60%, transparent 66.67%, transparent 100%);
-  background-image: linear-gradient(90deg, transparent 0%, transparent 33.33%,
-    lab(69 21.6 -14.7) 40%, lab(62.6 48 36.3) 45%, lab(78.8 12.4 59.6) 50%, lab(80.3 -0.3 -17.8) 55%, lab(58.7 1.8 -46.8) 60%, transparent 66.67%, transparent 100%);
-  background-size: 300% 100%; background-position: 100% 0; background-repeat: no-repeat;
-  -webkit-background-clip: text; background-clip: text;
-}
-@media (hover: hover) and (pointer: fine) {
-  a:hover .hl-grad, .hl:hover .hl-grad, .quote:hover .hl-grad { opacity: .94; animation: sweep .85s cubic-bezier(.4, 0, .2, 1) both; }
-}
-@keyframes sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { a:hover .hl-grad, .hl:hover .hl-grad, .quote:hover .hl-grad { animation: none; } }
-
-/* foot links: hairline icons drawn like the rest of the page */
-.foot {
-  position: absolute; bottom: 1.2rem; display: inline-flex; align-items: center; gap: .55em;
-  font-size: 12px; letter-spacing: .02em; color: #8a8a8a; text-decoration: none;
-}
-.foot svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
-.x { left: 3vw; }
-
-/* the arrow at the foot of the first screen: a wide, soft chevron that drifts down and
-   settles back. it goes once the page is scrolled */
-.down { position: absolute; left: 50%; bottom: .5rem; width: 64px; height: 44px; margin-left: -32px; display: grid; place-items: center; color: #1d1d1f; }
-.down svg { width: 30px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; overflow: visible; opacity: .5; animation: drift 2.8s cubic-bezier(.45, 0, .55, 1) infinite; }
-.down:hover svg { animation-play-state: paused; opacity: .9; }
-body.scrolled .down { opacity: 0 !important; pointer-events: none; transition: opacity .5s ease; }
-@keyframes drift { 0%, 100% { transform: translateY(-3px); opacity: .32; } 50% { transform: translateY(4px); opacity: .72; } }
-@media (prefers-reduced-motion: reduce) { .down svg { animation: none; } }
-
-/* fountain: pencil drawing (svg) with live water over it (canvas).
-   a still noise mask breaks the lines up like graphite on paper. */
-.garden, .wash {
-  -webkit-mask-image: var(--graphite); mask-image: var(--graphite);
-  -webkit-mask-size: 260px; mask-size: 260px;
-  --graphite: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.15' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.6 2.15'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
-.garden { touch-action: pan-y; }
-#fountain path {
-  fill: none; stroke: #232323; stroke-linecap: round; stroke-linejoin: round;
-  stroke-dasharray: 1 1; stroke-dashoffset: 1;
-  transition: stroke-dashoffset 1s cubic-bezier(.6, 0, .3, 1);
-}
-#fountain .f-line   { stroke-width: .8; }
-#fountain .f-detail { stroke-width: .5; }
-#fountain .f-shade  { stroke-width: .42; stroke: #4a4a4a; }
-
-/* ---------- work: numbered rows, a wide picture and a detail ---------- */
-.work { padding: 2.6rem 3vw 6vh; }
-.row { display: block; color: inherit; text-decoration: none; margin-bottom: clamp(56px, 8vw, 120px); }
-.row-top { display: flex; align-items: baseline; gap: 1.1rem; margin-bottom: .8rem; }
-.row-top h2 { font-family: var(--serif); font-weight: 480; font-size: clamp(24px, 2.3vw, 34px); line-height: 1.1; letter-spacing: -.012em; }
-.row-n, .row-kind, .work-all { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
-.row-kind { margin-left: auto; color: #6a6a6a; white-space: nowrap; }
-.row-pics { display: grid; grid-template-columns: 1.53fr 1fr; gap: 1.6vw; aspect-ratio: 2.95; }
-.row-line { margin-top: .85rem; font-family: "Erode", var(--serif); font-size: 17px; line-height: 1.4; }
-.row:focus-visible, .work-all:focus-visible { outline: 2px solid var(--ink); outline-offset: 8px; }
-.work-all { display: inline-flex; gap: .5em; color: inherit; text-decoration: none; }
-
-.pic { position: relative; min-width: 0; min-height: 0; overflow: hidden; border-radius: 10px; background: #111; }
-.pic img, .pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-.hold { position: absolute; pointer-events: none; }
-.screen { position: relative; overflow: hidden; background: #000; }
-.card .hold { width: 64%; left: 18%; top: 50%; transform: translateY(-50%); }
-.card .screen { aspect-ratio: 16 / 9; box-shadow: 0 1.2vw 2.6vw rgba(0, 0, 0, .3); }
-/* a macbook from straight on, dead centre. everything's sized off its own width (cqw), so it
-   keeps its shape on any screen. the recording sits under the notch, on the display's black. */
-.laptop .hold { width: 74%; left: 13%; top: 50%; transform: translateY(-50%); container-type: inline-size; filter: drop-shadow(0 1.4vw 1.6vw rgba(0, 0, 0, .45)); }
+/* a macbook from straight on. everything's sized off its own width (cqw), so it keeps its
+   shape on any screen. the recording sits under the notch, on the display's black. */
+.mac { position: absolute; width: 78%; left: 11%; top: 50%; transform: translateY(-50%); container-type: inline-size; }
 .lid { position: relative; width: 82cqw; margin: 0 auto; padding: 1.05cqw 1.05cqw 1.5cqw; border-radius: 2.5cqw 2.5cqw 0 0; background: #050505; box-shadow: inset 0 0 0 .2cqw #a9abaf, inset 0 0 0 .32cqw #1b1b1d; }
-.laptop .screen { aspect-ratio: 1.6; border-radius: 1.5cqw 1.5cqw 0 0; }
-.laptop .screen video, .laptop .screen img { object-fit: contain; }
 .lid::after { content: ""; position: absolute; left: 50%; top: 1cqw; width: 8.4cqw; height: 1.7cqw; margin-left: -4.2cqw; border-radius: 0 0 .7cqw .7cqw; background: #050505; }
+.screen { aspect-ratio: 1.6; overflow: hidden; border-radius: 1.5cqw 1.5cqw 0 0; background: #000; }
+.screen video { width: 100%; height: 100%; object-fit: contain; }
 .deck { position: relative; height: 2.5cqw; border-radius: .25cqw .25cqw 2.2cqw 2.2cqw / .25cqw .25cqw 1.7cqw 1.7cqw; background: linear-gradient(90deg, rgba(0, 0, 0, .38), transparent 2.5%, rgba(255, 255, 255, .35) 5%, transparent 9%, transparent 91%, rgba(255, 255, 255, .35) 95%, transparent 97.5%, rgba(0, 0, 0, .38)), linear-gradient(#e4e5e8, #c9cbcf 45%, #97999e 72%, #55575b); }
 .deck::before { content: ""; position: absolute; left: 50%; top: 0; width: 14cqw; height: 1.05cqw; margin-left: -7cqw; border-radius: 0 0 1cqw 1cqw; background: linear-gradient(90deg, #7d7f84, #b9bbbf 12%, #c4c6ca 50%, #b9bbbf 88%, #7d7f84); }
 
-/* ---------- footer ---------- */
-.end {
-  position: relative; display: flex; flex-direction: column; justify-content: flex-end;
-  padding: 4vh 3vw 0; overflow: hidden;
-}
-/* the two words are almost the colour of the page. a hard light edge up and to the left
-   and a hard dark edge down and to the right make them read as pressed out of the paper. */
-.end-big {
-  --lift: -.0044em -.0064em 0 #fff; --drop: .0044em .0064em 0 rgba(104, 104, 100, .68);
-  --soft: .009em .014em .014em rgba(96, 96, 92, .2);
-  margin: 0 -3vw; padding-bottom: .2em; text-align: center; white-space: nowrap;
-  font-family: var(--serif); font-weight: 480; font-size: 15vw; line-height: 1.02; letter-spacing: -.02em;
-  color: #e7e7e5; text-shadow: var(--lift), var(--drop), var(--soft);
-}
-.end-line { display: inline-flex; align-items: baseline; gap: .1em; }
-.end-big i { display: inline-block; font-style: normal; }
-/* the fountain mark, pressed in like the letters. the drawing is a mask, so it takes the letters' colour;
-   the shadows go on the outer box because a mask would cut them off */
-.end-icon {
-  display: inline-block; width: .8em; height: .917em; flex: none;
-  filter: drop-shadow(-.0044em -.0064em 0 #fff) drop-shadow(.0044em .0064em 0 rgba(104, 104, 100, .68)) drop-shadow(.009em .014em .014em rgba(96, 96, 92, .2));
-}
-.end-icon span { display: block; width: 100%; height: 100%; }
-/* fetched late, with the project pictures */
-body.late .end-icon span {
-  background: currentColor;
-  -webkit-mask: url("assets/logo.webp?v=1") center / contain no-repeat; mask: url("assets/logo.webp?v=1") center / contain no-repeat;
-}
-/* the whole line rises from under the bottom edge when the footer scrolls into view */
-.end-big i, .end-icon { opacity: 0; transform: translateY(1.1em); transition: opacity .5s ease, transform 1.2s cubic-bezier(.16, .84, .24, 1); }
-.end-big.in i, .end-big.in .end-icon { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: reduce) { .end-big i, .end-icon { opacity: 1; transform: none; transition: none; } }
+/* ---------- about ---------- */
+.about { display: grid; grid-template-columns: 1fr 1fr; gap: 6vw; padding: 150px var(--edge) 120px; }
+.words { display: flex; flex-direction: column; justify-content: space-between; gap: 56px; }
+.bio { max-width: 27em; font-size: clamp(20px, 1.75vw, 30px); line-height: 1.32; letter-spacing: -.02em; color: #6f6f6f; }
+.bio a, .bio b { color: var(--ink); font-weight: 500; }
+.bio a { transition: color .25s; }
+.bio a:hover { color: var(--red); }
+.about ul { list-style: none; font-size: clamp(18px, 1.4vw, 24px); line-height: 1.45; letter-spacing: -.02em; color: var(--grey); }
+.me { width: 100%; height: auto; }
 
-/* narrower screens: the quote and the lines move under the fountain */
-@media (max-width: 1080px) {
-  #site { height: auto; min-height: 100svh; padding-bottom: 4.5rem; }
-  .under { padding: 0 6vw; font-size: 12px; }
-  .garden { flex: 0 0 auto; height: min(92vw, 62svh); margin: 1.5rem 0 0; }
-  .quote { position: relative; left: auto; top: auto; width: auto; padding: 0 12vw; margin: 1.6rem 0 0; text-align: center; }
-  .bio { position: relative; right: auto; top: auto; padding: 0 8vw; margin: 2rem 0 0; text-align: center; }
-  .bio p span { white-space: normal; }
-  .x { left: 6vw; }
-  .end { padding: 7vh 6vw 0; }
-  .end-big { margin: 0 -6vw; }
-  .work { padding: 2.6rem 6vw 6vh; }
+/* ---------- last line ---------- */
+.end { margin: 0 var(--edge); padding: 18px 0 22px; border-top: 1px solid #d4d4d4; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; color: var(--grey); }
+.end img { width: 34px; height: auto; }
+.end a { justify-self: end; }
+
+@media (max-width: 760px) {
+  :root { --edge: 14px; --bar: 54px; }
+  .bar nav { gap: 18px; }
+  .say { padding: 18px 0 28px; }
+  .work { padding-top: 48px; }
+  .job { margin-bottom: 60px; }
+  .pair { grid-template-columns: 1fr; aspect-ratio: auto; }
+  .pair .pic { aspect-ratio: 1.3; }
+  .flip .pic:last-child { order: -1; }
+  .full { aspect-ratio: 1; }
+  .mac { width: 88%; left: 6%; }
+  .job h2 span { display: block; }
+  .about { grid-template-columns: 1fr; gap: 32px; padding: 80px var(--edge) 72px; }
+  .me { order: -1; }
+  .words { gap: 32px; }
 }
 
-
-/* phones: the title is set large and tight on two lines with the first cut at the top,
-   then the three lines and the button, then the fountain, small and centred. no quote,
-   and the title letters do not change face. */
-@media (max-width: 700px) {
-  .name { white-space: normal; text-align: left; padding: 0 2.5vw; line-height: .76; transform: translateY(-.3em); }
-  .name .sp { display: block; width: 0; height: 0; }
-  body.live .name .ch .hit { pointer-events: none; }
-  /* the first screen holds everything: the fountain takes the room that is left */
-  #site { height: auto; min-height: 100svh; padding-top: calc(var(--title, 28vw) * 1.36); padding-bottom: 0; }
-  .under { order: 1; justify-content: flex-start; padding: 0 7.5vw; font-size: 13px; }
-  .quote { display: none; }
-  /* one line each: main.js shrinks the type until the longest line fits */
-  .bio { order: 2; padding: 0 7.5vw; margin: 1.5rem 0 0; text-align: left; font-size: 17px; line-height: 1.8; }
-  .bio p span { display: table; white-space: nowrap; }
-  .btn { margin-top: 1.1rem; padding: 5px 13px; font-size: 17px; }
-  .garden { order: 3; flex: 1 1 0; width: auto; height: auto; min-height: 210px; margin: 1.2rem 5vw 3.4rem; }
-  .guides text { font-size: 7px; }
-  /* one picture a row, full width */
-  .work { padding: 2rem 5vw 4vh; }
-  .row-pics { grid-template-columns: 1fr; aspect-ratio: 1.45; }
-  .pic + .pic { display: none; }
-  .laptop .hold { width: 86%; left: 7%; }
-}
-
-/* an upright screen: the film keeps its own wide shape, as a band across the middle,
-   so nothing is cut off */
-@media (orientation: portrait) {
-  .stage { height: 56.25vw; top: calc(50vh - 28.125vw); top: calc(50dvh - 28.125vw); }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .js .reveal .w, .js .reveal.go .w { opacity: 1; filter: none; animation: none; }
+  .js .red, .js .go + .red { clip-path: none; animation: none; }
+  .js .win { transition: none; translate: none; }
+  .js .win .on { animation: none; }
 }

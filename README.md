@@ -10,7 +10,7 @@
 
 <br>
 
-<p align="center"><code>film</code> → <code>ruler</code> → <code>title</code> → <code>fountain</code> → <code>work</code></p>
+<p align="center"><code>words</code> → <code>line</code> → <code>red</code> → <code>work</code> → <code>about</code></p>
 
 <br>
 
@@ -22,4 +22,4 @@
 python3 -m http.server 4173
 ```
 
-<p align="center"><sub>Everything you'd swap lives in <code>config.js</code>.</sub></p>
+<p align="center"><sub>Words and projects live in <code>index.html</code>. The moving windows are in <code>main.js</code>.</sub></p>

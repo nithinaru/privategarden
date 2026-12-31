@@ -1,475 +1,125 @@
-// intro sequence: film -> black -> ruler lines -> name -> black fades to paper as the title moves up
+// private garden. the words come into focus, the red drops, and the windows start moving.
 (() => {
-  const S = window.SITE;
-  const $ = (id) => document.getElementById(id);
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const SVGNS = "http://www.w3.org/2000/svg";
-
-  const intro = $("intro"), stage = $("stage"), reel = $("reel");
-  const nameEl = $("name"), guidesEl = $("guides");
-  let done = false;
-
-  // ---- name, one span per letter with an alt font for hover ----
-  const ALTS = ["f-ital", "f-black", "f-script", "f-story", "f-bench", "f-pixel"];
-
-  const glyph = (c) => c.getBoundingClientRect();   // where a letter sits
-
-  // size the name so it spans the screen with an even margin either side
-  async function fitName() {
-    try { await document.fonts.load('480 100px "Source Serif 4"', "Private Garden"); } catch (e) {}
-    await document.fonts.ready;
-    const chs = nameEl.querySelectorAll(".ch");
-    if (!chs.length) return;
-    nameEl.style.fontSize = "";
-    const rows = {};                                  // on a phone the two words sit on two lines
-    chs.forEach((c) => { const r = glyph(c), k = Math.round(r.top), l = (rows[k] = rows[k] || [r.left, r.right]); l[0] = Math.min(l[0], r.left); l[1] = Math.max(l[1], r.right); });
-    const w = Math.max(...Object.values(rows).map((l) => l[1] - l[0]));
-    const fs = parseFloat(getComputedStyle(nameEl).fontSize);
-    const size = (fs * (innerWidth * 0.94)) / w;
-    nameEl.style.fontSize = size + "px";
-    $("site").style.setProperty("--title", size + "px");   // the layout below makes room for it
-    // how far a letter's box hangs below its baseline: the hover area stops short of that
-    // (layout offsets, not screen boxes: the letters may be mid-rise when this runs)
-    const pr = nameEl.querySelector(".probe");
-    if (pr) nameEl.style.setProperty("--drop", Math.max(0, chs[0].offsetTop + chs[0].offsetHeight - pr.offsetTop - size * 0.02) + "px");
-    placeSides();
-  }
-  addEventListener("resize", () => fitName());
-
-  // the quote and the three lines mirror each other across the fountain: the quote is
-  // centred as far above the middle bowl's rim as the lines are centred below it, and
-  // each sits the same distance in from its edge of the page. (viewBox numbers below
-  // must match the svg: the middle rim is at y=150, and the blocks sit 48 either side.)
-  function placeSides() {
-    const q = document.querySelector(".quote"), b = document.querySelector(".bio");
-    if (innerWidth <= 1080) {
-      q.style.top = b.style.top = "";
-      // a phone: each of the three lines stays on one line, so the type is brought down
-      // until the longest fits
-      const p = $("bio");
-      p.style.fontSize = "";
-      if (innerWidth <= 700) {
-        const widest = Math.max(...[...p.children].map((l) => l.offsetWidth)), room = p.clientWidth;
-        if (widest > room) p.style.fontSize = Math.floor(parseFloat(getComputedStyle(p).fontSize) * (room / widest) * 0.985 * 100) / 100 + "px";
-      }
-      return;
-    }
-    $("bio").style.fontSize = "";
-    const site = $("site").getBoundingClientRect(), g = document.querySelector(".garden").getBoundingClientRect();
-    const [vx, vy, vw, vh] = $("fountain").getAttribute("viewBox").split(" ").map(Number);
-    const sc = Math.min(g.width / vw, g.height / vh);
-    const y = (u) => g.top - site.top + (g.height - vh * sc) + (u - vy) * sc;   // drawing units to page px
-    q.style.top = y(150 - 48) - q.offsetHeight / 2 + "px";
-    b.style.top = y(150 + 48) - b.offsetHeight / 2 + "px";
-  }
-  addEventListener("resize", placeSides);
-  document.fonts.addEventListener("loadingdone", placeSides);   // the bio face arrives late
-
-  // footer: split the two words into letters so they can rise one by one, size the
-  // line to span the page, and start the rise when it scrolls into view
-  const endLine = $("end-line"), endBig = $("end-big");
-  let li = 0;
-  endLine.querySelectorAll(".w, .end-icon").forEach((w) => {
-    if (w.className === "end-icon") return w.style.setProperty("--i", li++);
-    w.innerHTML = [...w.textContent].map((c) => `<i style="--i:${li++}">${c}</i>`).join("");
-  });
-  async function fitEnd() {
-    await document.fonts.ready;
-    endBig.style.fontSize = "";
-    const fs = parseFloat(getComputedStyle(endBig).fontSize);
-    endBig.style.fontSize = (fs * innerWidth * 0.94) / endLine.getBoundingClientRect().width + "px";
-  }
-  fitEnd();
-  addEventListener("resize", fitEnd);
-  new IntersectionObserver(([e]) => { if (e.isIntersecting) endBig.classList.add("in"); }, { threshold: 0.35 }).observe(endBig);
-
-  // the name is made a letter at a time, pen and ink crossing the word together: a
-  // hairline draws the outline of a letter, its ink fades in 0.8s behind the pen, and
-  // the hairline lifts. letters start 0.1s apart. (svg text laid exactly over the real
-  // letters, which take its place at the end.)
-  async function inkName() {
-    await fitName();
-    const cs = getComputedStyle(nameEl), fs = parseFloat(cs.fontSize);
-    const tops = [...nameEl.querySelectorAll(".probe")].map((p) => p.getBoundingClientRect().top);
-    const baseOf = (r) => tops.reduce((a, b) => (Math.abs(b - (r.top + r.height * 0.75)) < Math.abs(a - (r.top + r.height * 0.75)) ? b : a));
-    const svg = document.createElementNS(SVGNS, "svg");
-    svg.setAttribute("class", "ink");
-    // the pen line is one long dash, longer than any letter's whole outline (safari counts
-    // the inner shapes of a, e and G in with the outer one, and leaves gaps with a short one)
-    svg.style.setProperty("--len", fs * 12);
-    const font = `font-family:${cs.fontFamily};font-size:${fs}px;font-weight:${cs.fontWeight};font-variation-settings:${cs.fontVariationSettings};font-optical-sizing:${cs.fontOpticalSizing};letter-spacing:0`;
-    const chs = [...nameEl.querySelectorAll(".ch")];
-    chs.forEach((c, i) => {
-      const r = glyph(c), y = baseOf(r), ch = c.querySelector(".b").textContent;
-      for (const cls of ["f", "o"]) {
-        const t = document.createElementNS(SVGNS, "text");
-        t.setAttribute("class", cls); t.setAttribute("x", r.left); t.setAttribute("y", y);
-        t.style.cssText = `--n:${(i * 0.085).toFixed(3)}s;${font}`;
-        t.textContent = ch;
-        svg.appendChild(t);
-      }
-    });
-    document.body.appendChild(svg);
-    await wait((chs.length - 1) * 85 + 1615);      // the last hairline has lifted
-    nameEl.classList.add("instant", "set");         // the real letters take over, unseen
-    svg.remove();
-  }
-
-  function buildName() {
-    const txt = S.title || "Private Garden";
-    let i = 0, last = -1;
-    for (const c of txt) {
-      if (c === " ") {
-        const pr = document.createElement("span"); pr.className = "probe"; nameEl.appendChild(pr);
-        const sp = document.createElement("span");
-        sp.className = "sp";
-        nameEl.appendChild(sp);
-        continue;
-      }
-      // pick an alt font, no two neighbours the same
-      let k;
-      do { k = Math.floor(Math.random() * ALTS.length); } while (k === last);
-      last = k;
-      const ch = document.createElement("span");
-      ch.className = "ch";
-      ch.style.setProperty("--i", i++);
-      ch.setAttribute("aria-hidden", "true");
-      ch.innerHTML = `<span class="b">${c}</span><span class="a ${ALTS[k]}">${c}</span><span class="hit"></span>`;
-      nameEl.appendChild(ch);
-    }
-    // zero-size probe so I can find the baseline later
-    const p = document.createElement("span");
-    p.className = "probe";
-    nameEl.appendChild(p);
-  }
-
-  // ---- quote, x link, caption ----
-  $("quote").textContent = "\u201C" + S.quote.text + "\u201D";
-  $("quote-by").textContent = S.quote.by || "";
-  $("x").href = "https://x.com/" + S.x;
-  $("x-handle").textContent = "@" + S.x;
-  $("bio").innerHTML = (S.bio || []).map((l) => `<span>${l
-    .replace(/\[(.+?)\]\((.+?)\)/g, '<a class="hl-me" href="$2" target="_blank" rel="noopener">$1</a>')
-    .replace(/\*\*(.+?)\*\*/g, '<b class="hl-me">$1</b>')}</span>`).join("");
-  $("about").href = S.about;
-  $("by").href = S.by || S.about;
-
-  // the colour sweep (About and the bold names): the label is doubled, and the copy
-  // on top carries a band of colour that crosses it from left to right on hover
-  document.querySelectorAll(".hl-me").forEach((el) => {
-    const text = el.textContent;
-    el.classList.add("hl");
-    el.innerHTML = `<span>${text}</span><span class="hl-grad" aria-hidden="true">${text}</span>`;
-  });
-
-  // ---- audio on / audio off ----
-  // the film opens with its sound on. a tag rides beside the cursor and says which way
-  // the sound is set; a click anywhere on the film switches it. the tag is only there
-  // while the cursor is moving, and goes when it rests or leaves. (a browser that will
-  // not start sound unasked starts the film silent, and the tag asks for a click.)
-  // a touch screen has no cursor: there the tag rests at the foot of the screen, asks
-  // for a tap while the film is silent, and shows for a moment after each tap.
-  const tag = $("tag"), tagText = tag.querySelector("span"), REST = 1800;
-  const touch = matchMedia("(hover: none)").matches;
-  if (touch) tag.classList.add("rest");
-  let sound = true, filming = false, idleT = 0, asked = false;   // asked = silent only because the browser refused
-  function setSound(on) {
-    sound = on;
-    reel.muted = !on;
-    if (on) reel.volume = 1;
-    tagText.textContent = on ? "Audio on" : asked ? (touch ? "Tap for audio" : "Click for audio") : "Audio off";
-    tag.classList.toggle("off", !on);
-  }
-  function showTag(x, y) {
-    if (!filming) return;
-    if (!touch) {
-      // near the skip button it gets out of the way
-      const k = $("skip").getBoundingClientRect();
-      if (x > k.left - 150 && y > k.top - 90) return hideTag();
-      const tx = Math.max(8, Math.min(x + 16, innerWidth - tag.offsetWidth - 8)), ty = Math.max(8, Math.min(y + 20, innerHeight - tag.offsetHeight - 8));
-      tag.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
-    }
-    tag.classList.add("on");
-    clearTimeout(idleT);
-    idleT = setTimeout(() => tag.classList.remove("on"), REST);
-  }
-  const hideTag = () => { clearTimeout(idleT); tag.classList.remove("on"); };
-  const tagOff = () => { filming = false; hideTag(); };
-  function toggleSound() {
-    if (!filming) return;
-    asked = false;
-    setSound(!sound);
-    if (reel.paused && !reel.ended) reel.play().catch(() => {});
-  }
-  addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") showTag(e.clientX, e.clientY); });
-  document.documentElement.addEventListener("pointerleave", hideTag);
-  addEventListener("blur", hideTag);
-  intro.addEventListener("click", (e) => {
-    if (!filming || e.target.closest(".skip")) return;
-    toggleSound();
-    showTag(e.clientX, e.clientY);          // on a touch screen it shows for a moment where the finger was
-  });
-  addEventListener("keydown", (e) => { if (e.key === "m" || e.key === "M") toggleSound(); });
-  // a browser may pause the film while the tab is in the background
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && !done && filming && reel.paused && !reel.ended) reel.play().catch(() => {}); });
-  intro.addEventListener("contextmenu", (e) => e.preventDefault());
-
-  // ---- 1. the film ----
-  // start the film and say how it went: "ok" = playing, "missing" = no such file,
-  // "slow" = still not playing after 10s, "blocked" = the browser will not start it unasked.
-  // (it is started straight away, not when it has loaded: a phone loads nothing until
-  // a film is told to play.)
-  function startFilm() {
-    return new Promise((res) => {
-      let over = false;
-      const end = (v) => { if (over) return; over = true; clearTimeout(t); res(v); };
-      const t = setTimeout(() => end("slow"), 10000);
-      reel.addEventListener("error", () => end("missing"), { once: true });
-      reel.addEventListener("playing", () => end("ok"), { once: true });
-      reel.setAttribute("webkit-playsinline", "");
-      // the first copy this browser can play: av1, then hevc, then h264
-      const can = (c) => reel.canPlayType('video/mp4; codecs="' + c + '"') !== "";
-      // the small set on a narrow screen, and on a slow or data-saving connection
-      const net = navigator.connection || {};
-      const thin = net.saveData || (net.downlink > 0 && net.downlink < 2.5) || /2g|3g/.test(net.effectiveType || "");
-      const set = (innerWidth < 800 || thin) && S.videoSmall ? S.videoSmall : S.video;
-      reel.src = typeof set === "string" ? set
-        : (set.av1 && can("av01.0.08M.08") && set.av1) || (set.hevc && can("hvc1.1.6.L120.90") && set.hevc) || set.h264;
-      const gone = (e) => reel.error || (e && e.name === "NotSupportedError");
-      // with sound if the browser allows it, silent if not
-      setSound(true);
-      reel.play()
-        .catch((e) => { if (gone(e)) throw e; asked = true; setSound(false); reel.setAttribute("muted", ""); return reel.play(); })
-        .catch((e) => end(gone(e) ? "missing" : "blocked"));
-    });
-  }
-  // a phone saving power starts no film at all: ask for a tap, and wait a little for one
-  function askToPlay() {
-    return new Promise((res) => {
-      tagText.textContent = touch ? "Tap to play" : "Click to play";
-      tag.classList.add("off");
-      if (touch) tag.classList.add("on");
-      filming = true;                               // lets the tag follow a cursor
-      const t = setTimeout(() => { intro.removeEventListener("click", go, true); tagOff(); res(false); }, 7000);
-      function go(e) {
-        if (e.target.closest(".skip")) return;
-        if (phase !== "film") { clearTimeout(t); intro.removeEventListener("click", go, true); return res(false); }
-        e.stopPropagation();
-        clearTimeout(t); intro.removeEventListener("click", go, true);
-        asked = false; setSound(true);
-        reel.play().then(() => res(true), () => { tagOff(); res(false); });
-      }
-      intro.addEventListener("click", go, true);
-    });
-  }
-
-  // skip leaves the film and carries on from the title. the button is only there
-  // while the film is.
-  let phase = "", leaveFilm = () => {};
-  const leftFilm = new Promise((res) => (leaveFilm = res));
-  function skip() {
-    if (phase !== "film") return;
-    phase = "rest";
-    $("skip").hidden = true;
-    reel.muted = true; reel.pause();
-    tagOff();
-    leaveFilm();
-  }
-
-  async function playReel() {
-    phase = "film";
-    reel.classList.add("on");
-    let state = await startFilm();
-    if (done || phase !== "film") return;
-    if (state === "blocked") state = (await askToPlay()) ? "ok" : "slow";
-    if (state === "ok") {
-      filming = true;
-      if (touch && asked) tag.classList.add("on");
-      reel.addEventListener("ended", tagOff);
-      // the picture ends at S.cut; the page moves on there while the sound plays out
-      const cut = S.cut || Infinity;
-      await new Promise((res) => {
-        // if the film stops arriving part way through, give it 6s and then move on
-        let at = -1, since = performance.now(), prev = since;
-        const watch = () => {
-          if (done || phase !== "film" || reel.ended || reel.error || reel.currentTime >= cut) return res();
-          const now = performance.now();
-          if (reel.currentTime !== at || now - prev > 1000) { at = reel.currentTime; since = now; }
-          prev = now;
-          if (now - since > 6000) { reel.pause(); tagOff(); return res(); }
-          requestAnimationFrame(watch);
-        };
-        watch();
-      });
-      return;
-    }
-    reel.classList.remove("on");
-    if (state === "slow") reel.pause();           // too slow, missing or not allowed: straight to the title
-  }
-
-  // ---- 2. ruler lines on black, then the type sets onto them ----
-  async function rule() {
-    stage.classList.add("out");                   // the film goes, the black stays
-    await fitName();
-    const fs = parseFloat(getComputedStyle(nameEl).fontSize);
-    const chs = [...nameEl.querySelectorAll(".ch")];
-    const first = glyph(chs[0]), lastR = glyph(chs[chs.length - 1]);
-    const W = innerWidth;
-    const bases = [...new Set([...nameEl.querySelectorAll(".probe")].map((p) => Math.round(p.getBoundingClientRect().top)))];
-    const base = bases[bases.length - 1];
-
-    // [label, y, draw the line, show the label]. on two lines the rows that would run
-    // into the other line are left out, and so are the labels that would sit on a letter
-    const two = bases.length > 1;
-    const rows = bases.flatMap((b, li) => {
-      const top = !two || li === 0, foot = !two || li === bases.length - 1;
-      return [
-        ["ascender", b - fs * 0.74, top, top],
-        ["cap height", b - fs * 0.66, top, top],
-        ["x-height", b - fs * 0.46, true, true],
-        ["baseline", b, true, !two],
-        ["descender", b + fs * 0.22, foot, foot],
-      ].filter((r) => r[2]);
-    });
-    const lines = [];
-    const add = (x1, y1, x2, y2) => {
-      const l = document.createElementNS(SVGNS, "line");
-      Object.entries({ x1, y1, x2, y2 }).forEach(([k, v]) => l.setAttribute(k, v));
-      const len = Math.hypot(x2 - x1, y2 - y1);
-      l.style.strokeDasharray = len;
-      l.style.strokeDashoffset = len;
-      guidesEl.appendChild(l);
-      lines.push(l);
-      return l;
-    };
-
-    rows.forEach(([label, y, , show]) => {
-      add(0, y, W, y);
-      if (!show) return;
-      const t = document.createElementNS(SVGNS, "text");
-      t.setAttribute("x", W - 12); t.setAttribute("y", y - 5); t.setAttribute("text-anchor", "end");
-      t.textContent = label.toUpperCase();
-      guidesEl.appendChild(t);
-    });
-    // a vertical at every letter's left edge, plus the ends
-    chs.forEach((c) => { const x = glyph(c).left; add(x, 0, x, innerHeight); });
-    add(lastR.right, 0, lastR.right, innerHeight);
-    // ruler ticks under the baseline
-    for (let x = first.left, i = 0; x < lastR.right; x += 8, i++) {
-      add(x, base + 4, x, base + 4 + (i % 10 === 0 ? 14 : i % 5 === 0 ? 9 : 5));
-    }
-
-    // draw them in, staggered
-    await wait(30);
-    lines.forEach((l, i) => setTimeout(() => (l.style.strokeDashoffset = 0), Math.min(i * 18, 900)));
-    guidesEl.classList.add("drawn");
-    await wait(850);
-
-    // ink the type onto the lines
-    await inkName();
-    await wait(300);                              // let the finished title sit a moment
-    guidesEl.classList.add("out");
-    await wait(250);
-  }
-
-  // ---- 3. land on the page ----
-  // the title was written in white in the middle of a black screen. now it moves up to sit
-  // half cut at the top, and the black eases away to paper behind it
-  function finish(instant) {
-    if (done) return;
-    done = true;
-    late();
-    hush();
-    tagOff();
-    document.body.classList.remove("intro-on");
-    document.body.classList.add("live");
-    nameEl.classList.remove("card");
-    let wake = 0;
-    if (instant) {
-      intro.classList.add("gone");
-      document.body.classList.add("snap");
-      nameEl.classList.add("still", "set");          // no glide: it is simply there
-    } else {
-      document.body.classList.add("dawn");
-      intro.classList.add("lift");
-      wake = 2000;                                  // as long as the fade (.lift in style.css)
-      setTimeout(() => {
-        intro.classList.add("gone");
-        document.body.classList.remove("dawn");
-      }, wake);
-    }
-    // the fountain and the work wake once the light is up, so nothing makes it stutter
-    setTimeout(() => {
-      if (window.Fountain) window.Fountain.start($("fountain"));
-      document.dispatchEvent(new Event("pg:live"));
-    }, wake);
-  }
-
-  // the soundtrack runs on under the title, so it's faded out rather than cut
-  function hush() {
-    if (reel.paused) return;
-    const from = reel.volume, t0 = performance.now();
-    const t = setInterval(() => {
-      const k = Math.min(1, (performance.now() - t0) / 1200);
-      reel.volume = from * (1 - k);
-      if (k === 1) { clearInterval(t); reel.pause(); }
-    }, 40);
-  }
-
-  // the film gets the line to itself first. the bio and hover faces and the
-  // footer mark are held back until it has a head start.
-  let lated = false;
-  function late() {
-    if (lated) return;
-    lated = true;
-    document.body.classList.add("late");
-    document.querySelectorAll("link[data-late]").forEach((l) => { if (l.dataset.late !== "hover" || !touch) l.media = "all"; });
-  }
-
-  async function run() {
-    // a reload part way down the page must not leave the intro playing off screen
-    try { history.scrollRestoration = "manual"; } catch (e) {}
-    scrollTo(0, 0);
-    // head start: 10s of film in hand, or all of it, or 6s of it already played. never later than 12s.
-    const ahead = () => {
-      const b = reel.buffered, end = b.length ? b.end(b.length - 1) : 0;
-      if (end - reel.currentTime > 10 || (reel.duration && end >= reel.duration - 0.5) || reel.currentTime > 6) late();
-    };
-    reel.addEventListener("progress", ahead);
-    reel.addEventListener("timeupdate", ahead);
-    setTimeout(late, 12000);
-    if (film) await Promise.race([playReel(), leftFilm]);
-    try { localStorage.setItem("pg-seen", "1"); } catch (e) {}
-    late();
-    if (done) return;
-    phase = "rest";
-    $("skip").hidden = true;
-    await rule();
-    if (done) return;
-    finish(false);
-  }
-
-  // ---- go ----
-  buildName();
-  fitName();
-  // the film plays on a first visit. after that the page opens on the title (a ?intro link
-  // brings the film back).
-  let film = true;
-  try { film = !localStorage.getItem("pg-seen"); } catch (e) {}
-  if (new URLSearchParams(location.search).has("intro")) {
-    film = true;
-    try { history.replaceState(null, "", location.pathname); } catch (e) {}
-  }
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const all = (q, from = document) => [...from.querySelectorAll(q)];
 
-  $("down").addEventListener("click", (e) => {
-    e.preventDefault();
-    $("work").scrollIntoView({ behavior: calm ? "auto" : "smooth" });
+  // ---- words: each one in its own span, numbered, so the css can stagger them ----
+  all(".reveal").forEach((p) => {
+    let i = 0;
+    const walk = (n) => [...n.childNodes].forEach((c) => {
+      if (c.nodeType !== 3) return walk(c);
+      const f = document.createDocumentFragment();
+      c.textContent.split(/(\s+)/).forEach((t) => {
+        if (!t.trim()) return f.append(t);
+        const s = document.createElement("span");
+        s.className = "w"; s.textContent = t; s.style.setProperty("--i", i++);
+        f.append(s);
+      });
+      c.replaceWith(f);
+    });
+    walk(p);
   });
-  addEventListener("scroll", () => document.body.classList.toggle("scrolled", scrollY > 60), { passive: true });
+  const say = document.querySelector(".say"), bio = document.querySelector(".bio");
+  // the font first, so the words don't change shape halfway. never held up for more than a second
+  Promise.race([document.fonts.load('400 40px "Host Grotesk"'), new Promise((r) => setTimeout(r, 1000))])
+    .catch(() => {}).then(() => { say.classList.add("go"); setTimeout(dance, 2300); });
+  new IntersectionObserver((es, o) => es.forEach((e) => {
+    if (e.isIntersecting) { bio.classList.add("go"); o.disconnect(); }
+  }), { threshold: 0.35 }).observe(bio);
 
-  $("skip").onclick = skip;
-  addEventListener("keydown", (e) => { if (e.key === "Escape") skip(); });
-  if (calm) finish(true);
-  else run();
+  // ---- a stack of pictures with one showing. next() is a hard cut ----
+  const stack = (box) => {
+    const imgs = all("img", box);
+    let k = 0;
+    imgs[0].classList.add("on");
+    return () => {
+      const n = (k + 1) % imgs.length;
+      if (!imgs[n].complete) return;                 // not here yet, so stay on this one
+      imgs[k].classList.remove("on"); imgs[n].classList.add("on"); k = n;
+    };
+  };
+  const seen = (el, fn) => {
+    new IntersectionObserver((es) => es.forEach((e) => fn(e.isIntersecting)), { rootMargin: "10% 0px" }).observe(el);
+  };
+
+  // ---- the red block ----
+  // each step is where the three windows go: left, top, width, height, in % of the red.
+  // a width of 0 shuts that window. it starts and ends on one picture, dead centre.
+  // nothing too narrow, or it cuts the words off in the ordinary days shots.
+  const WIDE = [
+    [[35, 14, 30, 72], [35, 14, 0, 72], [65, 14, 0, 72]],
+    [[8, 14, 30, 72], [44, 14, 20, 40], [70, 46, 22, 40]],
+    [[8, 50, 18, 36], [32, 14, 36, 72], [74, 14, 18, 40]],
+    [[8, 14, 52, 50], [66, 14, 26, 72], [8, 72, 20, 14]],
+    [[62, 14, 30, 72], [8, 14, 22, 72], [36, 42, 20, 44]],
+    [[20, 14, 60, 72], [20, 14, 0, 72], [80, 14, 0, 72]],
+  ];
+  const TALL = [
+    [[12, 20, 76, 60], [12, 20, 0, 60], [88, 20, 0, 60]],
+    [[8, 8, 50, 38], [64, 8, 28, 22], [30, 52, 62, 40]],
+    [[8, 66, 36, 26], [8, 8, 84, 52], [50, 66, 42, 26]],
+    [[8, 38, 84, 54], [8, 8, 46, 24], [60, 8, 32, 24]],
+    [[8, 36, 84, 28], [8, 8, 40, 22], [52, 70, 40, 22]],
+  ];
+  const red = document.querySelector(".red"), wins = all(".win", red), cut = wins.map(stack);
+  const tall = matchMedia("(max-width: 760px)");
+  let step = 0, here = true, timer;
+  const place = () => {
+    const L = tall.matches ? TALL : WIDE, s = L[step % L.length];
+    wins.forEach((w, i) => ["left", "top", "width", "height"].forEach((k, j) => { w.style[k] = s[i][j] + "%"; }));
+    return s;
+  };
+  const STEP = 2200;
+  function beat() {
+    timer = 0;
+    if (!here || document.hidden) return;
+    step++;
+    const s = place();
+    // they cut at different moments, so there's always one about to change
+    [420, 980, 1500].forEach((ms, i) => setTimeout(() => { if (s[i][2]) cut[i](); }, ms));
+    if (!s[1][2]) setTimeout(cut[0], 1500);           // alone in the middle, it cuts twice
+    timer = setTimeout(beat, STEP);
+  }
+  function dance() {
+    if (calm) { step = 1; place(); return; }
+    const wake = () => { if (here && !document.hidden && !timer) timer = setTimeout(beat, 300); };
+    seen(red, (on) => { here = on; wake(); });
+    document.addEventListener("visibilitychange", wake);
+    wake();
+  }
+  place();
+  tall.addEventListener("change", place);
+
+  // the windows drift away from the cursor, each by its own amount
+  if (!calm && matchMedia("(hover: hover)").matches) {
+    const pull = [-14, 22, -34];
+    let x = 0, y = 0, tx = 0, ty = 0, raf = 0;
+    const drift = () => {
+      x += (tx - x) * 0.07; y += (ty - y) * 0.07;
+      wins.forEach((w, i) => { w.style.setProperty("--mx", (x * pull[i]).toFixed(2)); w.style.setProperty("--my", (y * pull[i]).toFixed(2)); });
+      raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.002 ? requestAnimationFrame(drift) : 0;
+    };
+    const aim = (a, b) => { tx = a; ty = b; if (!raf) raf = requestAnimationFrame(drift); };
+    red.addEventListener("pointermove", (e) => {
+      const r = red.getBoundingClientRect();
+      aim((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
+    });
+    red.addEventListener("pointerleave", () => aim(0, 0));
+  }
+
+  // ---- work: clips run while they're on the screen, and the film stills flick past ----
+  all(".pic video").forEach((v) => {
+    if (calm) return;
+    const load = () => { v.preload = "auto"; v.src = v.dataset.src; };
+    if (document.readyState === "complete") load(); else addEventListener("load", load, { once: true });
+    let on = false;
+    const sync = () => { if (on && v.src) v.play().catch(() => {}); else v.pause(); };
+    v.addEventListener("loadeddata", sync);
+    seen(v, (x) => { on = x; sync(); });
+  });
+  all(".flick").forEach((f) => {
+    const next = stack(f);
+    let t = 0;
+    if (!calm) seen(f, (on) => { clearInterval(t); if (on) t = setInterval(next, 700); });
+  });
 })();
