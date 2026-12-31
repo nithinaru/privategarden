@@ -113,14 +113,12 @@ img, video { display: block; }
   .pics .pic { aspect-ratio: auto; }
   .side { display: block; }
 }
-/* and on it the mouse turns into a round arrow. main.js moves it */
-.out { position: absolute; left: 0; top: 0; z-index: 3; display: none; place-items: center; width: 92px; height: 92px; margin: -46px 0 0 -46px; border-radius: 50%; background: #fff; color: #111; scale: 0; transition: scale .5s var(--rise); pointer-events: none; }
+/* hover it and a round arrow comes up in the corner */
+.out { position: absolute; right: 18px; bottom: 18px; z-index: 3; display: none; place-items: center; width: 68px; height: 68px; border-radius: 50%; background: #fff; color: #111; scale: 0; transition: scale .5s var(--rise); pointer-events: none; }
 .out.black { background: #111; color: #fff; }
-.grid .out { box-shadow: 0 0 0 9px #161616; }   /* or it melts into the eyes */
-.out svg { width: 38px; fill: none; stroke: currentColor; stroke-width: 1.1; }
+.out svg { width: 30px; fill: none; stroke: currentColor; stroke-width: 1.1; }
 @media (hover: hover) and (pointer: fine) {
   .out { display: grid; }
-  .side:hover { cursor: none; }
   .side:hover .out { scale: 1; }
   .job:has(.side:hover) .kind span { opacity: 1; }
   .job:has(.side:hover) .kind svg { opacity: 0; }

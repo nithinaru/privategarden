@@ -202,21 +202,6 @@
     seen(v, (x) => { on = x; sync(); });
   });
 
-  // ---- the round arrow on the right-hand boxes. it drifts after the mouse a little ----
-  all(".side").forEach((box) => {
-    const o = box.querySelector(".out"), at = { x: 0, y: 0 };
-    let to = at, id = 0, prev = 0;
-    const put = () => { o.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`; };
-    const go = (now) => {
-      const f = calm ? 1 : 1 - Math.exp(-Math.min(50, now - prev || 16) / 55); prev = now;
-      at.x += (to.x - at.x) * f; at.y += (to.y - at.y) * f; put();
-      id = Math.hypot(to.x - at.x, to.y - at.y) > 0.2 ? requestAnimationFrame(go) : 0;
-    };
-    const aim = (e) => { const r = box.getBoundingClientRect(); to = { x: e.clientX - r.left, y: e.clientY - r.top }; };
-    box.addEventListener("pointerenter", (e) => { aim(e); Object.assign(at, to); put(); });
-    box.addEventListener("pointermove", (e) => { aim(e); if (!id) { prev = 0; id = requestAnimationFrame(go); } });
-  });
-
   // ---- bara looks at the mouse. no mouse, so it looks around ----
   const bara = document.querySelector(".bara"), eyes = bara.querySelector(".eyes");
   let on = false, tick = 0, prev = 0, mouse = null, at = { x: 0, y: 0 };
