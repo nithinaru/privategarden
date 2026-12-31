@@ -189,8 +189,8 @@ canvas.gilt { animation: soften 1s ease-out; }
   .hello { padding: 16px 0 36px; }
   .seal, .stamp i { width: 76px; }
   .say { margin-top: 20px; }
-  .wall { aspect-ratio: .86; }
-  .wall .hang { height: auto; width: 74%; }
+  .wall { aspect-ratio: .82; }
+  .wall .hang { height: auto; width: 70%; translate: 0 -8px; }
   .plate { font-size: 13px; }
   .work { padding-top: 48px; }
   .job { margin-bottom: 60px; }

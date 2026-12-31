@@ -97,7 +97,7 @@
       precision highp float; in vec2 uv; out vec4 o;
       uniform sampler2D pic, high; uniform vec2 size; uniform vec3 lamp; uniform float gold;
       void main() {
-        vec2 q = vec2(uv.x, 1. - uv.y); vec4 t = texture(pic, q);
+        vec2 q = vec2(uv.x, 1. - uv.y); vec4 t = texture(pic, q, -.8);
         if (t.a < .004) { o = vec4(0); return; }                 // the hole in the frame, nothing to light
         vec2 d = max(1.1 / size, 1. / vec2(textureSize(high, 0)));
         float l = texture(high, q - vec2(d.x, 0)).r, r = texture(high, q + vec2(d.x, 0)).r, u = texture(high, q - vec2(0, d.y)).r, b = texture(high, q + vec2(0, d.y)).r;
@@ -122,7 +122,8 @@
     });
     gl.uniform1i(u("pic"), 0); gl.uniform1i(u("high"), 1); gl.uniform1f(u("gold"), gold);
     return {
-      fit(w, h) { const k = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(w * k); cv.height = Math.round(h * k); gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(size, cv.width, cv.height); },
+      fit(w, h) { const k = Math.min(2, devicePixelRatio || 1) * (gold ? 1 : 1.5);   // the painting's drawn bigger, or the tilt blurs it
+        cv.width = Math.round(w * k); cv.height = Math.round(h * k); gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(size, cv.width, cv.height); },
       draw(x, y) { gl.uniform3f(lamp, x, y, 0.62); gl.drawArrays(gl.TRIANGLES, 0, 3); },
     };
   };
@@ -171,15 +172,9 @@
     }
   };
   const plate = document.querySelector(".plate"), [hero, me] = all(".hang");
-  // just while picking: add ?2 to the address for the other painting
-  let art = "ferry";
-  if (location.search === "?2") {
-    art = "rainbow"; plate.textContent = "The Rainbow, Ivan Aivazovsky, 1873";
-    const i = hero.querySelector(".canvas img"); i.src = "assets/rainbow-lit.webp"; i.alt = plate.textContent;
-  }
   wrap(plate); setTimeout(() => wave(plate), 1400);
   const later = () => {                                        // no webgl, no problem. the lit pictures stay
-    mount(hero, art).catch(() => {});
+    mount(hero, "angel").catch(() => {});
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); mount(me).catch(() => {}); } }, { rootMargin: "80% 0px" });
     io.observe(me);
   };
