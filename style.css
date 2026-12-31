@@ -139,14 +139,13 @@ body.live .name .ch .hit { pointer-events: auto; cursor: default; }
 
 /* ---------- hero: the title half cut at the top, the fountain under it ---------- */
 #site {
-  position: relative; height: 84vh; height: 84svh; min-height: 560px;   /* short of the screen, so the first project shows */
-  display: flex; flex-direction: column;
+  position: relative; height: 100vh; height: 100svh; min-height: 560px; display: flex; flex-direction: column;
   padding-top: calc(var(--title, 12vw) * .7);   /* the part of the title that shows */
 }
 /* these arrive once the title has moved up to the top (straight away if there was no intro) */
-.under, .garden, .wash, .quote, .bio, .foot { opacity: 0; transition: opacity 1s ease .95s; }
-body.snap .under, body.snap .garden, body.snap .wash, body.snap .quote, body.snap .bio, body.snap .foot { transition-delay: 0s; }
-body.live .under, body.live .garden, body.live .wash, body.live .quote, body.live .bio, body.live .foot { opacity: 1; }
+.under, .garden, .wash, .quote, .bio, .foot, .down { opacity: 0; transition: opacity 1s ease .95s; }
+body.snap .under, body.snap .garden, body.snap .wash, body.snap .quote, body.snap .bio, body.snap .foot, body.snap .down { transition-delay: 0s; }
+body.live .under, body.live .garden, body.live .wash, body.live .quote, body.live .bio, body.live .foot, body.live .down { opacity: 1; }
 
 .under {
   display: flex; justify-content: flex-end; align-items: baseline; gap: 2rem;
@@ -161,7 +160,7 @@ body.live .under { position: relative; z-index: 31; }
 .garden svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; display: block; overflow: visible; }
 /* the water: a canvas over the whole first screen, so nothing cuts it off. over the drawing, under every word */
 .wash { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
-.quote, .bio, .foot { z-index: 2; }
+.quote, .bio, .foot, .down { z-index: 2; }
 
 .quote {
   position: absolute; left: 3vw; top: 46%; width: min(17rem, 21vw); margin: 0;
@@ -213,6 +212,17 @@ body.live .under { position: relative; z-index: 31; }
 .foot svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
 .x { left: 3vw; }
 .replay { right: 3vw; }
+
+/* the arrow at the foot of the first screen: a hairline that keeps running down into its
+   head. it goes once the page is scrolled */
+.down { position: absolute; left: 50%; bottom: .55rem; width: 44px; height: 46px; margin-left: -22px; display: grid; place-items: center; color: #4a4a4a; }
+.down svg { width: 15px; height: 36px; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.down .shaft { stroke-dasharray: 1 1; animation: run 2.6s cubic-bezier(.65, 0, .35, 1) infinite; }
+.down .head { animation: dip 2.6s cubic-bezier(.65, 0, .35, 1) infinite; }
+body.scrolled .down { opacity: 0 !important; pointer-events: none; transition: opacity .5s ease; }
+@keyframes run { 0% { stroke-dashoffset: 1; } 45%, 60% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
+@keyframes dip { 0%, 28% { transform: none; opacity: .35; } 48% { transform: translateY(3px); opacity: 1; } 66%, 100% { transform: none; opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .down .shaft, .down .head { animation: none; } }
 
 /* fountain: pencil drawing (svg) with live water over it (canvas).
    a still noise mask breaks the lines up like graphite on paper. */
@@ -302,7 +312,7 @@ body.late .end-icon span {
 
 /* narrower screens: the quote and the lines move under the fountain */
 @media (max-width: 1080px) {
-  #site { height: auto; min-height: 88svh; padding-bottom: 4.5rem; }
+  #site { height: auto; min-height: 100svh; padding-bottom: 4.5rem; }
   .under { padding: 0 6vw; font-size: 12px; }
   .garden { flex: 0 0 auto; height: min(92vw, 62svh); margin: 1.5rem 0 0; }
   .quote { position: relative; left: auto; top: auto; width: auto; padding: 0 12vw; margin: 1.6rem 0 0; text-align: center; }
@@ -323,7 +333,7 @@ body.late .end-icon span {
   .name .sp { display: block; width: 0; height: 0; }
   body.live .name .ch .hit { pointer-events: none; }
   /* the first screen holds everything: the fountain takes the room that is left */
-  #site { height: auto; min-height: 88svh; padding-top: calc(var(--title, 28vw) * 1.36); padding-bottom: 0; }
+  #site { height: auto; min-height: 100svh; padding-top: calc(var(--title, 28vw) * 1.36); padding-bottom: 0; }
   .under { order: 1; justify-content: flex-start; padding: 0 7.5vw; font-size: 13px; }
   .quote { display: none; }
   /* one line each: main.js shrinks the type until the longest line fits */

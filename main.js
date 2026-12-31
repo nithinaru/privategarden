@@ -465,6 +465,12 @@
   });
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  $("down").addEventListener("click", (e) => {
+    e.preventDefault();
+    $("work").scrollIntoView({ behavior: calm ? "auto" : "smooth" });
+  });
+  addEventListener("scroll", () => document.body.classList.toggle("scrolled", scrollY > 60), { passive: true });
+
   $("skip").onclick = skip;
   addEventListener("keydown", (e) => { if (e.key === "Escape") skip(); });
   if (calm) finish(true);
