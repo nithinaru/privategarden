@@ -29,7 +29,7 @@
   [say, bio, first].forEach(wrap);
   // the font first, so the words don't change shape halfway. never held up for more than a second
   Promise.race([document.fonts.load('400 40px "Host Grotesk"'), new Promise((r) => setTimeout(r, 1000))])
-    .catch(() => {}).then(() => { wave(say); document.querySelector(".red").classList.add("open"); document.querySelector(".stamp").classList.add("go"); });
+    .catch(() => {}).then(() => { wave(say); document.querySelector(".wall").classList.add("open"); document.querySelector(".stamp").classList.add("go"); });
   let going = false;
   const eye = new IntersectionObserver((es) => es.forEach((e) => {
     if (e.isIntersecting && !going) { wave(bio); eye.disconnect(); }
@@ -77,20 +77,9 @@
     glide(id);
   });
 
-  // ---- a stack of pictures with one showing. next() is a hard cut ----
-  const stack = (box) => {
-    const imgs = all("img", box);
-    let k = 0;
-    imgs[0].classList.add("on");
-    return () => {
-      const n = (k + 1) % imgs.length;
-      if (!imgs[n].complete) return;                 // not here yet, so stay on this one
-      imgs[k].classList.remove("on"); imgs[n].classList.add("on"); k = n;
-    };
-  };
   const clamp = (v) => Math.min(1, Math.max(0, v));
-  const seen = (el, fn) => {
-    new IntersectionObserver((es) => es.forEach((e) => fn(e.isIntersecting)), { rootMargin: "10% 0px" }).observe(el);
+  const seen = (el, fn, room = "10%") => {
+    new IntersectionObserver((es) => es.forEach((e) => fn(e.isIntersecting)), { rootMargin: room + " 0px" }).observe(el);
   };
 
   // ---- the painting ----
@@ -203,19 +192,48 @@
   reset(); document.fonts.ready.then(reset); addEventListener("load", reset); addEventListener("resize", reset);
   addEventListener("scroll", () => { if (!raf) { then = 0; raf = requestAnimationFrame(chase); } }, { passive: true });
 
-  // ---- work: clips run while they're on the screen, and the film stills flick past ----
+  // ---- work: a clip loads when you're about a screen away, and only runs while you can see it ----
   all(".pic video").forEach((v) => {
     if (calm) return;
-    const load = () => { v.preload = "auto"; v.src = v.dataset.src; };
-    if (document.readyState === "complete") load(); else addEventListener("load", load, { once: true });
     let on = false;
     const sync = () => { if (on && v.src) v.play().catch(() => {}); else v.pause(); };
     v.addEventListener("loadeddata", sync);
+    seen(v, (x) => { if (x && !v.src) { v.preload = "auto"; v.src = v.dataset.src; } }, "110%");
     seen(v, (x) => { on = x; sync(); });
   });
-  all(".flick").forEach((f) => {
-    const next = stack(f);
-    let t = 0;
-    if (!calm) seen(f, (on) => { clearInterval(t); if (on) t = setInterval(next, 700); });
+
+  // ---- the round arrow on the right-hand boxes. it drifts after the mouse a little ----
+  all(".side").forEach((box) => {
+    const o = box.querySelector(".out"), at = { x: 0, y: 0 };
+    let to = at, id = 0, prev = 0;
+    const put = () => { o.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`; };
+    const go = (now) => {
+      const f = calm ? 1 : 1 - Math.exp(-Math.min(50, now - prev || 16) / 55); prev = now;
+      at.x += (to.x - at.x) * f; at.y += (to.y - at.y) * f; put();
+      id = Math.hypot(to.x - at.x, to.y - at.y) > 0.2 ? requestAnimationFrame(go) : 0;
+    };
+    const aim = (e) => { const r = box.getBoundingClientRect(); to = { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    box.addEventListener("pointerenter", (e) => { aim(e); Object.assign(at, to); put(); });
+    box.addEventListener("pointermove", (e) => { aim(e); if (!id) { prev = 0; id = requestAnimationFrame(go); } });
   });
+
+  // ---- bara looks at the mouse. no mouse, so it looks around ----
+  const bara = document.querySelector(".bara"), eyes = bara.querySelector(".eyes");
+  let on = false, tick = 0, prev = 0, mouse = null, at = { x: 0, y: 0 };
+  const stare = (now) => {
+    const dt = Math.min(50, now - prev || 16); prev = now;
+    let x = Math.sin(now / 1900) * 0.8 + Math.sin(now / 710) * 0.2, y = Math.sin(now / 2700) * 0.6;
+    if (mouse) {
+      const r = bara.getBoundingClientRect(), dx = mouse.x - r.left - r.width / 2, dy = mouse.y - r.top - r.height / 2, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 220);
+      x = dx / d * k; y = dy / d * k;
+    }
+    const f = 1 - Math.exp(-dt / 90);
+    at.x += (x - at.x) * f; at.y += (y - at.y) * f;
+    eyes.setAttribute("transform", `translate(${(at.x * 62).toFixed(1)} ${(at.y * 38).toFixed(1)})`);
+    tick = on ? requestAnimationFrame(stare) : 0;
+  };
+  if (!calm) {
+    seen(bara, (x) => { on = x; if (on && !tick) { prev = 0; tick = requestAnimationFrame(stare); } });
+    addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") mouse = { x: e.clientX, y: e.clientY }; }, { passive: true });
+  }
 })();

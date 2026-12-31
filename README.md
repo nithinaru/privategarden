@@ -10,7 +10,7 @@
 
 <br>
 
-<p align="center"><code>words</code> → <code>line</code> → <code>red</code> → <code>work</code> → <code>about</code></p>
+<p align="center"><code>words</code> → <code>line</code> → <code>blue</code> → <code>work</code> → <code>about</code></p>
 
 <br>
 
@@ -22,4 +22,4 @@
 python3 -m http.server 4173
 ```
 
-<p align="center"><sub>Words and projects live in <code>index.html</code>. The paintings are in <code>assets/paintings</code>.</sub></p>
+<p align="center"><sub>Words and projects live in <code>index.html</code>. Clips are in <code>assets/projects</code>.</sub></p>
