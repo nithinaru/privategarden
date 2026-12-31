@@ -59,7 +59,8 @@ img, video { display: block; }
 
 /* sticky does the riding up, so it moves with the page exactly. main.js only slides and shrinks it */
 .stamp { position: sticky; z-index: 11; top: calc(var(--bar) / 2); height: 0; margin: var(--drop, 0) 0 calc(var(--drop, 0px) * -1); pointer-events: none; opacity: 0; }
-.stamp img { width: 84px; height: auto; will-change: transform; }
+.stamp i { display: block; width: 84px; aspect-ratio: 419 / 480; will-change: transform; background: url(assets/fountain.webp) 0 0 / 1600% 100%; animation: pour 2s steps(16, jump-none) infinite; }   /* 16 drawings from the end of the intro film */
+@keyframes pour { to { background-position: 100% 0; } }
 .js .stamp.go { opacity: 1; animation: focus 1.2s ease-out; }
 .name span { display: inline-block; white-space: pre; }
 
@@ -135,7 +136,7 @@ img, video { display: block; }
   :root { --edge: 14px; --bar: 54px; }
   .bar nav { gap: 18px; }
   .hello { padding: 16px 0 36px; }
-  .seal, .stamp img { width: 76px; }
+  .seal, .stamp i { width: 76px; }
   .say { margin-top: 20px; }
   .red { aspect-ratio: .86; }
   .hang { height: auto; width: 74%; }
@@ -153,6 +154,6 @@ img, video { display: block; }
 
 @media (prefers-reduced-motion: reduce) {
   .js .reveal .w, .js .reveal.go .w { opacity: 1; filter: none; animation: none; }
-  .js .red.open, .js .open .hang, .js .stamp.go { animation: none; }
+  .js .red.open, .js .open .hang, .js .stamp.go, .stamp i { animation: none; }
   a:hover, a:hover b, b:hover { animation: none !important; }
 }
