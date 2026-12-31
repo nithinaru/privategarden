@@ -88,29 +88,84 @@
       imgs[k].classList.remove("on"); imgs[n].classList.add("on"); k = n;
     };
   };
+  const clamp = (v) => Math.min(1, Math.max(0, v));
   const seen = (el, fn) => {
     new IntersectionObserver((es) => es.forEach((e) => fn(e.isIntersecting)), { rootMargin: "10% 0px" }).observe(el);
   };
 
   // ---- the painting ----
-  // the next one comes into focus over the last. they change on their own, or when you click
-  const red = document.querySelector(".red"), plate = document.querySelector(".plate"), art = all(".canvas img");
-  let at = 0, tick = 0, here = false;
-  const bring = (k) => { const m = art[k % art.length]; if (m.dataset.src) { m.src = m.dataset.src; delete m.dataset.src; } return m; };
-  const label = (m) => { plate.textContent = m.alt; wrap(plate); wave(plate); };
-  const change = () => {
-    const now = art[at], next = bring(at + 1);
-    if (!next.complete || !next.naturalWidth) return;    // not here yet, so stay on this one
-    art.forEach((m) => m.classList.remove("was", "in"));
-    now.classList.replace("on", "was"); next.classList.add("on", "in");
-    at = (at + 1) % art.length; label(next); bring(at + 1);
+  // the picture's already lit. this lays a live one over it, where a light moves across the
+  // ridges of the paint. on a computer it follows the mouse, and you lean in to look closer
+  const plate = document.querySelector(".plate"), hang = document.querySelector(".hang"), box = document.querySelector(".canvas");
+  wrap(plate); setTimeout(() => wave(plate), 1400);
+  const paint = async () => {
+    const cv = document.createElement("canvas"), gl = cv.getContext("webgl2", { antialias: false });
+    if (!gl) return;
+    const get = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
+    const pics = await Promise.all([get("assets/monet.webp"), get("assets/monet-height.webp")]);
+    const pr = gl.createProgram();
+    [[gl.VERTEX_SHADER, `#version 300 es
+      out vec2 uv; void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; uv = p; gl_Position = vec4(p * 2. - 1., 0, 1); }`],
+    [gl.FRAGMENT_SHADER, `#version 300 es
+      precision highp float; in vec2 uv; out vec4 o;
+      uniform sampler2D pic, high; uniform vec2 size, look; uniform vec3 lamp; uniform float zoom;
+      void main() {
+        vec2 q = look + (uv - look) / zoom; q.y = 1. - q.y;
+        vec2 d = max(1.1 / (size * zoom), 1. / vec2(textureSize(high, 0)));
+        float l = texture(high, q - vec2(d.x, 0)).r, r = texture(high, q + vec2(d.x, 0)).r, u = texture(high, q - vec2(0, d.y)).r, b = texture(high, q + vec2(0, d.y)).r;
+        vec3 n = normalize(vec3(l - r, b - u, 0) * (3.4 + (zoom - 1.) * 4.6) + vec3(0, 0, 1));
+        vec3 to = normalize(vec3((lamp.xy - uv) * vec2(.77, 1.), lamp.z));
+        float lit = max(dot(n, to), 0.) / max(to.z, .35);
+        vec3 c = texture(pic, q).rgb; c *= c;
+        float shine = pow(max(dot(n, normalize(to + vec3(0, 0, 1))), 0.), 46.) - pow(normalize(to + vec3(0, 0, 1)).z, 46.);
+        float pool = 1.1 - .3 * smoothstep(.2, 1.6, distance(uv, lamp.xy));
+        c = c * mix(1., lit, .92) * pool + vec3(1., .95, .84) * max(shine, 0.) * .16;
+        o = vec4(sqrt(clamp(c, 0., 1.)), 1);
+      }`]].forEach(([k, t]) => { const s = gl.createShader(k); gl.shaderSource(s, t); gl.compileShader(s); gl.attachShader(pr, s); });
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
+    gl.useProgram(pr);
+    const u = (n) => gl.getUniformLocation(pr, n), U = { size: u("size"), look: u("look"), lamp: u("lamp"), zoom: u("zoom") };
+    pics.forEach((p, i) => {
+      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    });
+    gl.uniform1i(u("pic"), 0); gl.uniform1i(u("high"), 1);
+    const fit = () => {
+      const k = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(box.clientWidth * k); cv.height = Math.round(box.clientHeight * k);
+      gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(U.size, cv.width, cv.height);
+    };
+    const rest = { x: 0.08, y: 1.12, lx: 0.5, ly: 0.5, z: 1, tx: 0, ty: 0 }, now = { ...rest };
+    let aim = { ...rest }, over = false, on = false, id = 0, was = 0;
+    const show = () => {
+      gl.uniform2f(U.look, now.lx, now.ly); gl.uniform3f(U.lamp, now.x, now.y, 0.62); gl.uniform1f(U.zoom, now.z);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      hang.style.transform = now.tx || now.ty ? `perspective(1300px) rotateX(${now.tx.toFixed(3)}deg) rotateY(${now.ty.toFixed(3)}deg)` : "";
+      box.style.transform = `translate(${(now.ty * -0.55).toFixed(2)}px, ${(now.tx * 0.55).toFixed(2)}px)`;   // it sits back behind the frame
+    };
+    const loop = (t) => {
+      const dt = Math.min(50, t - was || 16); was = t;
+      if (!over) { aim.x = 0.3 + 0.42 * Math.cos(t / 2600 + 2.6); aim.y = 1.02 + 0.14 * Math.sin(t / 3400); }  // nobody's near, so the light wanders
+      const f = 1 - Math.exp(-dt / 190);
+      for (const k in now) { now[k] += (aim[k] - now[k]) * f; if (Math.abs(aim[k] - now[k]) < 1e-4) now[k] = aim[k]; }
+      show(); id = on ? requestAnimationFrame(loop) : 0;
+    };
+    fit(); show(); box.append(cv);
+    addEventListener("resize", () => { fit(); show(); });
+    if (calm) return;
+    seen(hang, (x) => { on = x; if (on && !id) { was = 0; id = requestAnimationFrame(loop); } });
+    if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      hang.addEventListener("pointermove", (e) => {
+        const r = hang.getBoundingClientRect(), x = clamp((e.clientX - r.left) / r.width), y = clamp(1 - (e.clientY - r.top) / r.height);
+        over = true; aim = { x: x - 0.42, y: y + 0.5, lx: x, ly: y, z: 1.9, tx: (y - 0.5) * 7, ty: (x - 0.5) * 8 };
+      });
+      hang.addEventListener("pointerleave", () => { over = false; aim = { ...rest, lx: aim.lx, ly: aim.ly }; });
+    }
   };
-  const play = () => { clearInterval(tick); if (here && !calm) tick = setInterval(() => { if (!document.hidden) change(); }, 5000); };
-  art[0].classList.add("on");
-  setTimeout(() => label(art[0]), 1400);
-  addEventListener("load", () => bring(1));
-  seen(red, (on) => { here = on; play(); });
-  document.querySelector(".hang").addEventListener("click", () => { change(); play(); });
+  const later = () => paint().catch(() => {});                 // no webgl, no problem. the lit picture stays
+  if (document.readyState === "complete") later(); else addEventListener("load", later, { once: true });
 
   // ---- the fountain ----
   // css carries it up to the header. from there it slides along to the name, and each letter
@@ -118,9 +173,8 @@
   const stamp = document.querySelector(".stamp"), logo = stamp.firstElementChild, seal = document.querySelector(".seal"), name = document.querySelector(".name");
   const text = name.textContent; name.setAttribute("aria-label", text); name.textContent = "";
   const letters = [...text].map((ch) => { const s = document.createElement("span"); s.textContent = ch; s.ariaHidden = "true"; name.append(s); return s; });
-  const clamp = (v) => Math.min(1, Math.max(0, v));
   const slow = (t) => t * t * t * (t * (6 * t - 15) + 10);     // starts and stops at a standstill
-  let m, p = 0, raf = 0, last = 0;
+  let m, p = 0, raf = 0, then = 0;
   const measure = () => {
     const s = seal.getBoundingClientRect(), n = name.getBoundingClientRect(), bar = document.querySelector(".bar").offsetHeight;
     const y = s.top + scrollY + s.height / 2;
@@ -139,7 +193,7 @@
   };
   const want = () => clamp((scrollY - m.start) / (m.far - m.start));
   const chase = (now) => {
-    const dt = Math.min(50, now - last || 16); last = now;
+    const dt = Math.min(50, now - then || 16); then = now;
     p += (want() - p) * (calm ? 1 : 1 - Math.exp(-dt / 110));  // trails the scroll a little, same on any screen
     if (Math.abs(want() - p) < 0.0004) p = want();
     draw();
@@ -147,7 +201,7 @@
   };
   const reset = () => { measure(); p = want(); draw(); };
   reset(); document.fonts.ready.then(reset); addEventListener("load", reset); addEventListener("resize", reset);
-  addEventListener("scroll", () => { if (!raf) { last = 0; raf = requestAnimationFrame(chase); } }, { passive: true });
+  addEventListener("scroll", () => { if (!raf) { then = 0; raf = requestAnimationFrame(chase); } }, { passive: true });
 
   // ---- work: clips run while they're on the screen, and the film stills flick past ----
   all(".pic video").forEach((v) => {
