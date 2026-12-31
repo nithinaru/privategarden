@@ -168,7 +168,7 @@ canvas.gilt { animation: soften 1s ease-out; }
 
 /* ---------- about ---------- */
 /* the page ends on the same wall it opened on */
-.about { position: relative; overflow: clip; display: grid; grid-template-columns: 1fr 1.12fr; gap: 6vw; align-content: center; min-height: calc(100vh - var(--bar) - var(--edge)); min-height: calc(100svh - var(--bar) - var(--edge)); margin: 60px var(--edge) var(--edge); padding: 84px 4.5vw; background: var(--wall); color: #fff; }
+.about { position: relative; overflow: clip; display: grid; grid-template-columns: 1fr 1.12fr; gap: 6vw; margin: 60px var(--edge) var(--edge); padding: 4.5vw; background: var(--wall); color: #fff; }
 .words { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 56px; }
 .bio { max-width: 27em; font-size: clamp(20px, 1.75vw, 30px); line-height: 1.32; letter-spacing: -.02em; color: #c6ceff; }
 .bio a, .bio b { color: #fff; font-weight: 500; }
@@ -178,7 +178,7 @@ canvas.gilt { animation: soften 1s ease-out; }
 @media (min-width: 1000px) { .bio { font-size: clamp(17px, 1.75vw, 30px); margin-top: calc(.55vw - .29em); } .about ul { margin-bottom: calc(.55vw - .4em); } }
 
 @media (max-width: 999px) {
-  .about { grid-template-columns: 1fr; gap: 52px; min-height: 0; margin-top: 0; padding: 44px 20px 40px; }
+  .about { grid-template-columns: 1fr; gap: 52px; margin-top: 0; padding: 44px 20px 40px; }
   .wide { order: -1; width: min(92%, 600px); margin: 0 auto; }
   .words { gap: 32px; }
 }
