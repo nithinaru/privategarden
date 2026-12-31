@@ -44,7 +44,7 @@
     stop();
     const el = document.getElementById(id), p = words[id], from = scrollY;
     const bar = document.querySelector(".bar").offsetHeight;
-    const end = () => Math.max(0, Math.min(el.getBoundingClientRect().top + scrollY - (id === "top" ? bar : bar - 40), document.documentElement.scrollHeight - innerHeight));
+    const end = () => Math.max(0, Math.min(el.getBoundingClientRect().top + scrollY - (id === "work" ? bar - 40 : bar), document.documentElement.scrollHeight - innerHeight));
     const far = Math.abs(end() - from);
     if (far < 4) return wave(p);
     const ms = Math.min(1500, 900 + far * 0.16), soft = document.createElement("div");
@@ -82,78 +82,107 @@
     new IntersectionObserver((es) => es.forEach((e) => fn(e.isIntersecting)), { rootMargin: room + " 0px" }).observe(el);
   };
 
-  // ---- the painting ----
-  // the picture's already lit. this lays a live one over it, where a light moves across the
-  // ridges of the paint. on a computer it follows the mouse, and you lean in to look closer
-  const plate = document.querySelector(".plate"), hang = document.querySelector(".hang"), box = document.querySelector(".canvas");
-  wrap(plate); setTimeout(() => wave(plate), 1400);
-  const paint = async () => {
-    const cv = document.createElement("canvas"), gl = cv.getContext("webgl2", { antialias: false });
-    if (!gl) return;
-    const get = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
-    const pics = await Promise.all([get("assets/monet.webp"), get("assets/monet-height.webp")]);
+  // ---- the frames ----
+  // the pictures are already lit. this lays live ones over them, where a lamp moves across the
+  // ridges of the paint and the carving in the gold. on a computer the lamp follows the mouse
+  const get = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
+  const relight = async (cv, pic, high, gold) => {
+    const gl = cv.getContext("webgl2", { antialias: false });
+    if (!gl) throw 0;
+    const pics = await Promise.all([get(pic), get(high)]);
     const pr = gl.createProgram();
     [[gl.VERTEX_SHADER, `#version 300 es
       out vec2 uv; void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; uv = p; gl_Position = vec4(p * 2. - 1., 0, 1); }`],
     [gl.FRAGMENT_SHADER, `#version 300 es
       precision highp float; in vec2 uv; out vec4 o;
-      uniform sampler2D pic, high; uniform vec2 size, look; uniform vec3 lamp; uniform float zoom;
+      uniform sampler2D pic, high; uniform vec2 size; uniform vec3 lamp; uniform float gold;
       void main() {
-        vec2 q = look + (uv - look) / zoom; q.y = 1. - q.y;
-        vec2 d = max(1.1 / (size * zoom), 1. / vec2(textureSize(high, 0)));
+        vec2 q = vec2(uv.x, 1. - uv.y); vec4 t = texture(pic, q);
+        if (t.a < .004) { o = vec4(0); return; }                 // the hole in the frame, nothing to light
+        vec2 d = max(1.1 / size, 1. / vec2(textureSize(high, 0)));
         float l = texture(high, q - vec2(d.x, 0)).r, r = texture(high, q + vec2(d.x, 0)).r, u = texture(high, q - vec2(0, d.y)).r, b = texture(high, q + vec2(0, d.y)).r;
-        vec3 n = normalize(vec3(l - r, b - u, 0) * (3.4 + (zoom - 1.) * 4.6) + vec3(0, 0, 1));
-        vec3 to = normalize(vec3((lamp.xy - uv) * vec2(.77, 1.), lamp.z));
-        float lit = max(dot(n, to), 0.) / max(to.z, .35);
-        vec3 c = texture(pic, q).rgb; c *= c;
-        float shine = pow(max(dot(n, normalize(to + vec3(0, 0, 1))), 0.), 46.) - pow(normalize(to + vec3(0, 0, 1)).z, 46.);
+        vec3 n = normalize(vec3(l - r, b - u, 0) * mix(3.4, 5., gold) + vec3(0, 0, 1));
+        vec3 to = normalize(vec3((lamp.xy - uv) * vec2(size.x / size.y, 1.), lamp.z));
+        float lit = max(dot(n, to), 0.) / max(to.z, .35), dull = mix(46., 20., gold);
+        vec3 c = t.rgb * t.rgb, h = normalize(to + vec3(0, 0, 1));
+        float shine = max(pow(max(dot(n, h), 0.), dull) - pow(h.z, dull), 0.);
         float pool = 1.1 - .3 * smoothstep(.2, 1.6, distance(uv, lamp.xy));
-        c = c * mix(1., lit, .92) * pool + vec3(1., .95, .84) * max(shine, 0.) * .16;
-        o = vec4(sqrt(clamp(c, 0., 1.)), 1);
+        c = c * mix(1., lit, mix(.92, .7, gold)) * pool * (1. + gold * .22) + mix(vec3(1., .95, .84) * .16, vec3(1., .78, .36) * .95, gold) * shine;
+        o = vec4(sqrt(clamp(c, 0., 1.)), 1) * t.a;
       }`]].forEach(([k, t]) => { const s = gl.createShader(k); gl.shaderSource(s, t); gl.compileShader(s); gl.attachShader(pr, s); });
     gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw 0;
     gl.useProgram(pr);
-    const u = (n) => gl.getUniformLocation(pr, n), U = { size: u("size"), look: u("look"), lamp: u("lamp"), zoom: u("zoom") };
+    const u = (n) => gl.getUniformLocation(pr, n), size = u("size"), lamp = u("lamp");
     pics.forEach((p, i) => {
       gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p); gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     });
-    gl.uniform1i(u("pic"), 0); gl.uniform1i(u("high"), 1);
-    const fit = () => {
-      const k = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(box.clientWidth * k); cv.height = Math.round(box.clientHeight * k);
-      gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(U.size, cv.width, cv.height);
+    gl.uniform1i(u("pic"), 0); gl.uniform1i(u("high"), 1); gl.uniform1f(u("gold"), gold);
+    return {
+      fit(w, h) { const k = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(w * k); cv.height = Math.round(h * k); gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(size, cv.width, cv.height); },
+      draw(x, y) { gl.uniform3f(lamp, x, y, 0.62); gl.drawArrays(gl.TRIANGLES, 0, 3); },
     };
-    const rest = { x: 0.08, y: 1.12, lx: 0.5, ly: 0.5, z: 1, tx: 0, ty: 0 }, now = { ...rest };
+  };
+  const mount = async (hang, art) => {
+    const turn = hang.querySelector(".turn"), box = hang.querySelector(".canvas"), gilt = hang.querySelector(".gilt"), glow = hang.parentElement.querySelector(".glow");
+    const [far, near] = all(".shade", hang), wide = hang.classList.contains("wide") ? "-wide" : "", lights = [];
+    const lay = async (cv, ...from) => { lights.push([cv, await relight(cv, ...from)]); return cv; };
+    const face = await lay(document.createElement("canvas"), gilt.currentSrc || gilt.src, `assets/frame-height${wide}.webp`, 1);
+    const paint = art && await lay(document.createElement("canvas"), `assets/${art}.webp`, `assets/${art}-height.webp`, 0);
+    face.className = "gilt";
+    const side = await get(`assets/frame-side${wide}.webp`);
+    // the frame's thickness: the same shape, darker, stacked up behind the front
+    const deep = 8, stack = Array.from({ length: deep }, () => { const i = side.cloneNode(); i.className = "gilt"; i.alt = ""; turn.prepend(i); return i; });
+    const fit = () => {
+      const z = turn.clientWidth / (wide ? 18 : 13);
+      stack.forEach((e, i) => { e.style.transform = `translateZ(${(-z * (i + 1) / deep).toFixed(2)}px)`; });
+      box.style.transform = `translateZ(${(-z * 0.3).toFixed(2)}px) scale(1.012)`;                                  // it sits back inside the frame
+      lights.forEach(([cv, l]) => { const b = cv === face ? turn : box; l.fit(b.clientWidth, b.clientHeight); });
+    };
+    const rest = { x: 0.08, y: 1.12, tx: 0, ty: 0 }, now = { ...rest };
     let aim = { ...rest }, over = false, on = false, id = 0, was = 0;
     const show = () => {
-      gl.uniform2f(U.look, now.lx, now.ly); gl.uniform3f(U.lamp, now.x, now.y, 0.62); gl.uniform1f(U.zoom, now.z);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      hang.style.transform = now.tx || now.ty ? `perspective(1300px) rotateX(${now.tx.toFixed(3)}deg) rotateY(${now.ty.toFixed(3)}deg)` : "";
-      box.style.transform = `translate(${(now.ty * -0.55).toFixed(2)}px, ${(now.tx * 0.55).toFixed(2)}px)`;   // it sits back behind the frame
+      lights.forEach(([, l]) => l.draw(now.x, now.y));
+      turn.style.transform = `perspective(1300px) rotateX(${now.tx.toFixed(3)}deg) rotateY(${now.ty.toFixed(3)}deg)`;
+      const k = turn.clientWidth / 570, sx = (0.55 - now.x) * 34 * k, sy = (now.y - 0.1) * 28 * k;
+      far.style.transform = `translate(${sx.toFixed(2)}px, ${sy.toFixed(2)}px)`; near.style.transform = `translate(${(sx * 0.3).toFixed(2)}px, ${(sy * 0.28).toFixed(2)}px)`;
+      glow.style.transform = `translate(${((now.x - 0.3) * 9).toFixed(3)}%, ${((1 - now.y) * 7).toFixed(3)}%)`;
     };
     const loop = (t) => {
       const dt = Math.min(50, t - was || 16); was = t;
-      if (!over) { aim.x = 0.3 + 0.42 * Math.cos(t / 2600 + 2.6); aim.y = 1.02 + 0.14 * Math.sin(t / 3400); }  // nobody's near, so the light wanders
+      if (!over) aim = { x: 0.3 + 0.42 * Math.cos(t / 2600 + 2.6), y: 1.02 + 0.14 * Math.sin(t / 3400), tx: 1.2 * Math.sin(t / 3700), ty: 3 * Math.sin(t / 2900) };  // nobody's near, so it drifts
       const f = 1 - Math.exp(-dt / 190);
-      for (const k in now) { now[k] += (aim[k] - now[k]) * f; if (Math.abs(aim[k] - now[k]) < 1e-4) now[k] = aim[k]; }
+      for (const k in now) now[k] += (aim[k] - now[k]) * f;
       show(); id = on ? requestAnimationFrame(loop) : 0;
     };
-    fit(); show(); box.append(cv);
+    fit(); show(); gilt.after(face); if (paint) box.append(paint);
     addEventListener("resize", () => { fit(); show(); });
     if (calm) return;
     seen(hang, (x) => { on = x; if (on && !id) { was = 0; id = requestAnimationFrame(loop); } });
     if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
       hang.addEventListener("pointermove", (e) => {
         const r = hang.getBoundingClientRect(), x = clamp((e.clientX - r.left) / r.width), y = clamp(1 - (e.clientY - r.top) / r.height);
-        over = true; aim = { x: x - 0.42, y: y + 0.5, lx: x, ly: y, z: 1.9, tx: (y - 0.5) * 7, ty: (x - 0.5) * 8 };
+        over = true; aim = { x: x - 0.2, y: y + 0.4, tx: (y - 0.5) * 11, ty: (x - 0.5) * 17 };
       });
-      hang.addEventListener("pointerleave", () => { over = false; aim = { ...rest, lx: aim.lx, ly: aim.ly }; });
+      hang.addEventListener("pointerleave", () => { over = false; });
     }
   };
-  const later = () => paint().catch(() => {});                 // no webgl, no problem. the lit picture stays
+  const plate = document.querySelector(".plate"), [hero, me] = all(".hang");
+  // just while picking: add ?2 to the address for the other painting
+  let art = "ferry";
+  if (location.search === "?2") {
+    art = "rainbow"; plate.textContent = "The Rainbow, Ivan Aivazovsky, 1873";
+    const i = hero.querySelector(".canvas img"); i.src = "assets/rainbow-lit.webp"; i.alt = plate.textContent;
+  }
+  wrap(plate); setTimeout(() => wave(plate), 1400);
+  const later = () => {                                        // no webgl, no problem. the lit pictures stay
+    mount(hero, art).catch(() => {});
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); mount(me).catch(() => {}); } }, { rootMargin: "80% 0px" });
+    io.observe(me);
+  };
   if (document.readyState === "complete") later(); else addEventListener("load", later, { once: true });
 
   // ---- the fountain ----
