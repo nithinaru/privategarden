@@ -58,6 +58,11 @@
   // nothing here is fetched until the film has its head start (main.js says when)
   function begin() {
     const of = (e) => rows.find((r) => r.a === e.target);
+    // the two watchers can fire in either order, so both end here
+    const sync = (r) => r.media.forEach(({ m, still }) => {
+      if (still || !m.src) return;
+      if (r.on) m.play().catch(() => {}); else m.pause();
+    });
     const load = new IntersectionObserver((es) => es.forEach((e) => {
       if (!e.isIntersecting) return;
       load.unobserve(e.target);
@@ -67,16 +72,15 @@
         m.poster = path + ".webp";
         if (!calm) m.src = path + ".mp4";
       });
+      sync(of(e));
     }), { rootMargin: "80% 0px" });
     const run = new IntersectionObserver((es) => es.forEach((e) => {
-      const r = of(e), on = e.isIntersecting;
-      if (on) e.target.classList.add("in");
+      const r = of(e);
+      r.on = e.isIntersecting;
+      if (r.on) e.target.classList.add("in");
       if (calm) return;
-      r.scenes.forEach((go) => go(on));
-      r.media.forEach(({ m, still }) => {
-        if (still || !m.src) return;
-        if (on) m.play().catch(() => {}); else m.pause();
-      });
+      r.scenes.forEach((go) => go(r.on));
+      sync(r);
     }), { threshold: 0.12 });
     rows.forEach((r) => { load.observe(r.a); run.observe(r.a); });
   }
