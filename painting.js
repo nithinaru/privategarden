@@ -7,7 +7,7 @@
   const pixels = (img, w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
   const fl = (n) => (Number.isInteger(n) ? n + "." : n.toFixed(3));
 
-  const solid = (hang, { W, H, DEEP, ROOM, modern, pics: files, names, lettering, grow = 1 }) => {
+  const solid = (hang, { W, H, DEEP, ROOM, modern, pics: files, names, lettering }) => {
   const turn = hang.querySelector(".turn"), glow = hang.parentElement.querySelector(".glow");
   const [far, near] = hang.querySelectorAll(".shade");
   const lay = (a, b) => (W > H ? [b, a] : [a, b]);              // insets swap when the frame's on its side
@@ -44,7 +44,7 @@
       const l = Math.hypot(gx, gy) || 1; return [gx / l, -gy / l]; };
     const wall = (x0, y0, x1, y1) => {
       const inside = Math.abs(x0 / W - 0.5) < lay(0.455, 0.462)[0] && Math.abs(y0 / H - 0.5) < lay(0.455, 0.462)[1] ? 1 : 0;
-      const p = (x, y, t) => { const [nx, ny] = slope(x, y); return put((x - W / 2) * grow, (H / 2 - y) * grow, t ? -LIP : lift(x, y), nx, ny, 0, t, inside, 2); };
+      const p = (x, y, t) => { const [nx, ny] = slope(x, y); return put(x - W / 2, H / 2 - y, t ? -LIP : lift(x, y), nx, ny, 0, t, inside, 2); };
       quad(p(x0, y0, 0), p(x0, y0, 1), p(x1, y1, 1), p(x1, y1, 0));
     };
     for (let j = -1; j < gh; j++) for (let i = -1; i < gw; i++) {
@@ -119,9 +119,9 @@
     }
 
     // the back of the carving, then the front. they've got soft edges so they go last
-    quad(...[[-1, 1, 0, 0], [-1, -1, 0, 1], [1, -1, 1, 1], [1, 1, 1, 0]].map(([x, y, u, w]) => put(-x * grow * W / 2, y * grow * H / 2, -LIP, 0, 0, -1, u, w, 3)));
+    flat(0, 0, W, H, -LIP, -1, 3);
     const [nx, ny] = lay(196, 247), step = new Map();
-    const pt = (i, j) => { const key = j * (nx + 1) + i; if (!step.has(key)) { const x = i / nx * W, y = j / ny * H; step.set(key, put((x - W / 2) * grow, (H / 2 - y) * grow, lift(x, y), 0, 0, 1, i / nx, j / ny, 0)); } return step.get(key); };
+    const pt = (i, j) => { const key = j * (nx + 1) + i; if (!step.has(key)) { const x = i / nx * W, y = j / ny * H; step.set(key, put(x - W / 2, H / 2 - y, lift(x, y), 0, 0, 1, i / nx, j / ny, 0)); } return step.get(key); };
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const x = Math.round(i / nx * gw), y = Math.round(j / ny * gh); let any = 0;
       for (let m = -1; m < 5; m++) for (let n = -1; n < 5; n++) any = Math.max(any, a(x + m, y + n));
@@ -275,7 +275,7 @@
       float far = min(min(hi.x, hi.y), hi.z);
       if (far > max(max(max(lo.x, lo.y), lo.z), 0.)) return smoothstep(0., 190., far);   // fades out where it'd touch the wall
       float t = (${fl(DEEP / 2 - 30)} - a.z) * i.z; if (t < 0.) return 0.;                     // missed the box, so try the carving that sticks out past it
-      vec2 q = (a + d * t).xy / vec2(${fl(W * grow)}, -${fl(H * grow)}) + .5; return q == clamp(q, 0., 1.) ? textureLod(gilt, q, 3.).a * smoothstep(0., 130., t) : 0.;
+      vec2 q = (a + d * t).xy / vec2(${fl(W)}, -${fl(H)}) + .5; return q == clamp(q, 0., 1.) ? textureLod(gilt, q, 3.).a * smoothstep(0., 130., t) : 0.;
     }
     float seen(float n, float wide, vec2 lean) { float s = 0.; for (float i = .5; i < n; i++) { float r = sqrt(i / n) * wide, t = i * 2.39996; s += hit(vec3(p, -gap) * rot, vec3(lean + r * vec2(cos(t), sin(t)), 1) * rot); } return s / n; }
     void main() {
@@ -397,7 +397,7 @@
       names: ["Turn the painting over", "The back reads: The Angel Binding Satan, Philip James de Loutherbourg, 1797. Turn it back round"] });
     const me = document.querySelector(".about .hang");           // this one can wait till you're near it
     const io = new IntersectionObserver((es) => { if (!es.some((e) => e.isIntersecting)) return; io.disconnect();
-      solid(me, { W: 1981, H: 1574, DEEP: 160, ROOM: 1.6, modern: true, lettering: sunrise, grow: 1.1, pics: ["frame-leaf.webp", "frame-height-leaf.webp", "about.webp"],
+      solid(me, { W: 1981, H: 1574, DEEP: 160, ROOM: 1.6, modern: true, lettering: sunrise, pics: ["frame-wide.webp", "frame-height-wide.webp", "about.webp"],
         names: ["Turn the photo over", "The back reads: Senior Sunrise, May 29, 2026. Turn it back round"] });
     }, { rootMargin: "80% 0px" });
     io.observe(me);
