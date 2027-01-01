@@ -4,7 +4,7 @@
   </a>
 </p>
 
-<p align="center"><em>A design collective by Nithin Aruswamy</em></p>
+<p align="center"><em>A design studio by Nithin Aruswamy</em></p>
 
 <p align="center"><a href="https://studio.nithinaruswamy.com"><code>studio.nithinaruswamy.com</code></a></p>
 
