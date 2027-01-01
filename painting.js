@@ -1,15 +1,23 @@
-// the painting on the first screen, as a solid thing. carved front, real sides, and a back.
-// click it and it turns over. everything's measured in the frame picture's own pixels, 1574 x 1981
+// the two framed pictures, as solid things. carved fronts, real sides, and a back each.
+// click one and it turns over. everything's measured in the frame picture's own pixels, 1574 x 1981, or that on its side
 (() => {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const hang = document.querySelector(".wall .hang"), turn = hang.querySelector(".turn"), glow = document.querySelector(".wall .glow");
-  const [far, near] = hang.querySelectorAll(".shade");
-  const W = 1574, H = 1981, LIP = 62, DEEP = 168;             // the carving's 62 thick, then there's a plain box behind it
-  const BOX = [62, 50], HOLE = [106, 104], BARS = [110, 108], GAP = [236, 234];   // how far in each layer starts
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const get = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
   const pixels = (img, w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
-  const sag = (x) => 0.34 * H - 34 * (1 - (x / 680) ** 2);      // the hanging wire
+  const fl = (n) => (Number.isInteger(n) ? n + "." : n.toFixed(3));
+
+  const solid = (hang, { W, H, DEEP, ROOM, modern, pics: files, names, lettering }) => {
+  const turn = hang.querySelector(".turn"), glow = hang.parentElement.querySelector(".glow");
+  const [far, near] = hang.querySelectorAll(".shade");
+  const lay = (a, b) => (W > H ? [b, a] : [a, b]);              // insets swap when the frame's on its side
+  const LIP = 62;                                               // the carving's 62 thick, then there's a plain box behind it
+  const BOX = lay(62, 50), HOLE = modern ? lay(146, 134) : [106, 104], BARS = [110, 108], GAP = [236, 234];   // how far in each layer starts
+  const WIRE = W / 2 - (modern ? 130 : 107), sag = (x) => 0.34 * H - 34 * (1 - (x / WIRE) ** 2);      // the hanging wire
+  const CLIPS = [[0.27, 0], [0.73, 0], [0.27, 1], [0.73, 1], [0, 0.56], [1, 0.56]].map(([x, y]) => {   // steel tabs holding the modern board in. screw, then tip
+    const ix = (BOX[0] + HOLE[0]) / 2, iy = (BOX[1] + HOLE[1]) / 2, a = [x === 0 ? ix : x === 1 ? W - ix : W * x, y === 0 ? iy : y === 1 ? H - iy : H * y];
+    return [a, [a[0] + (x === 0 ? 78 : x === 1 ? -78 : 0), a[1] + (x % 1 ? (y ? -78 : 78) : 0)]];
+  });
 
   // ---- the shape ----
   const build = (frame, high) => {
@@ -27,15 +35,15 @@
     });
 
     // the sides of the carving follow its outline, wherever the picture goes from gold to nothing
-    const gw = 525, gh = 660, sx = W / gw, sy = H / gh, px = pixels(frame, gw, gh), hp = pixels(high, 262, 330);
+    const [gw, gh] = lay(525, 660), [hw, hh] = lay(262, 330), sx = W / gw, sy = H / gh, px = pixels(frame, gw, gh), hp = pixels(high, hw, hh);
     const a = (i, j) => (i < 0 || j < 0 || i >= gw || j >= gh ? 0 : px[(j * gw + i) * 4 + 3] / 255);
-    const lift = (x, y) => { const i = clamp(x / W * 262 - 0.5, 0, 260.99), j = clamp(y / H * 330 - 0.5, 0, 328.99), i0 = i | 0, j0 = j | 0, f = i - i0, g = j - j0, t = (m, n) => hp[(n * 262 + m) * 4] / 255;
+    const lift = (x, y) => { const i = clamp(x / W * hw - 0.5, 0, hw - 1.01), j = clamp(y / H * hh - 0.5, 0, hh - 1.01), i0 = i | 0, j0 = j | 0, f = i - i0, g = j - j0, t = (m, n) => hp[(n * hw + m) * 4] / 255;
       return ((t(i0, j0) * (1 - f) + t(i0 + 1, j0) * f) * (1 - g) + (t(i0, j0 + 1) * (1 - f) + t(i0 + 1, j0 + 1) * f) * g - 0.82) * 105; };
     const slope = (x, y) => { let gx = 0, gy = 0; const i = Math.round(x / sx - 0.5), j = Math.round(y / sy - 0.5);
       for (let m = -3; m <= 3; m++) for (let n = -3; n <= 3; n++) { const q = a(i + m, j + n); gx -= m * q; gy -= n * q; }
       const l = Math.hypot(gx, gy) || 1; return [gx / l, -gy / l]; };
     const wall = (x0, y0, x1, y1) => {
-      const inside = Math.abs(x0 / W - 0.5) < 0.455 && Math.abs(y0 / H - 0.5) < 0.462 ? 1 : 0;
+      const inside = Math.abs(x0 / W - 0.5) < lay(0.455, 0.462)[0] && Math.abs(y0 / H - 0.5) < lay(0.455, 0.462)[1] ? 1 : 0;
       const p = (x, y, t) => { const [nx, ny] = slope(x, y); return put(x - W / 2, H / 2 - y, t ? -LIP : lift(x, y), nx, ny, 0, t, inside, 2); };
       quad(p(x0, y0, 0), p(x0, y0, 1), p(x1, y1, 1), p(x1, y1, 0));
     };
@@ -47,11 +55,14 @@
     }
 
     walls(BOX[0], BOX[1], W - BOX[0], H - BOX[1], -LIP + 2, -DEEP, 1, 4);
-    flat(95, 87, W - 95, H - 87, -50, 1, 1);                                                  // the painting
+    const [ax, ay] = lay(95, 87); flat(ax, ay, W - ax, H - ay, -50, 1, 1);                     // the picture
+    if (modern) { flat(HOLE[0] - 20, HOLE[1] - 20, W - HOLE[0] + 20, H - HOLE[1] + 20, -84, -1, 7); walls(HOLE[0], HOLE[1], W - HOLE[0], H - HOLE[1], -DEEP, -84, -1, 6); }
+    else {
     flat(GAP[0] - 20, GAP[1] - 20, W - GAP[0] + 20, H - GAP[1] + 20, -66, -1, 7);             // its linen
     ring(BARS, GAP, -112, 5); flat(GAP[0], 934, W - GAP[0], 1046, -112, -1, 5);                 // the stretcher
     walls(HOLE[0], HOLE[1], W - HOLE[0], H - HOLE[1], -DEEP, -106, -1, 6);
     walls(GAP[0], GAP[1], W - GAP[0], 934, -112, -66, -1, 6); walls(GAP[0], 1046, W - GAP[0], H - GAP[1], -112, -66, -1, 6);
+    }
     ring(BOX, HOLE, -DEEP, 5);
 
     // the wire, and the two rings it's tied to
@@ -60,14 +71,28 @@
       const row = Array.from({ length: 9 }, (_, k) => { const t = k / 8 * Math.PI * 2, s = Math.sin(t), c = Math.cos(t), m = Math.hypot(tx, ty) || 1, nx = -ty / m * c, ny = tx / m * c; return put(x + nx * r, y + ny * r, z + s * r, nx, ny, s, k / 8, i * turns, 8); });
       if (last) for (let k = 0; k < 8; k++) quad(last[k], row[k], row[k + 1], last[k + 1]);
       last = row; }); };
-    tube(Array.from({ length: 61 }, (_, i) => { const x = -680 + i * 1360 / 60; return [x, sag(x), -DEEP - 12]; }), 4.2, 1.9);
+    tube(Array.from({ length: 61 }, (_, i) => { const x = -WIRE + i * WIRE / 30; return [x, sag(x), -DEEP - 12]; }), 4.2, 1.9);
     [-1, 1].forEach((s) => {
-      const y = 0.34 * H, x = s * 703;
-      tube(Array.from({ length: 12 }, (_, i) => { const q = s * (676 - i * 5.5); return [q, sag(q), -DEEP - 12]; }), 7.5, 0.9);      // wound back on itself
+      const y = 0.34 * H, x = s * (WIRE + 23);
+      tube(Array.from({ length: 12 }, (_, i) => { const q = s * (WIRE - 4 - i * 5.5); return [q, sag(q), -DEEP - 12]; }), 7.5, 0.9);      // wound back on itself
       tube(Array.from({ length: 25 }, (_, i) => { const t = i / 24 * Math.PI * 2; return [x - s * 6 + Math.cos(t) * 21, y + Math.sin(t) * 21, -DEEP - 11 - Math.cos(t) * s * 3]; }), 4.4);
       tube([[x + s * 2, y - 17, -DEEP - 5], [x + s * 2, y - 16, -DEEP - 5], [x + s * 2, y + 16, -DEEP - 5], [x + s * 2, y + 17, -DEEP - 5]], 12);
     });
 
+    if (modern) {
+      const slab = ([ax, ay], [bx, by], r, z0, z1, kind) => {   // a flat bit of metal with round ends and a softened edge
+        const t0 = Math.atan2(by - ay, bx - ax) - Math.PI / 2, N = 28, rows = [];
+        for (let i = 0; i <= N; i++) {
+          const t = t0 + (i / N) * Math.PI * 2, [cx, cy] = i <= N / 2 ? [bx, by] : [ax, ay], c = Math.cos(t), s = Math.sin(t);
+          const p = (k, z, nx, nz) => put(W / 2 - cx - c * k, H / 2 - cy - s * k, z, -c * nx, -s * nx, nz, (cx + c * k - ax) / r, (cy + s * k - ay) / r, kind);
+          rows.push([p(r, z0, 1, 0), p(r, z1 + 3, 1, 0), p(r, z1 + 3, 0.8, -0.6), p(r - 3, z1, 0.25, -1), p(0.01, z1, 0, -1)]);
+        }
+        rows.push(rows[0]);
+        for (let i = 0; i <= N; i++) for (let k = 0; k < 4; k++) quad(rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]);
+      };
+      CLIPS.forEach(([a, b]) => { slab(a, b, 23, -DEEP, -DEEP - 7, 11); slab(a, a, 14, -DEEP - 7, -DEEP - 13, 12); });
+      [[BOX[0] + 42, H - BOX[1] - 42], [W - BOX[0] - 42, H - BOX[1] - 42]].forEach((a) => slab(a, a, 25, -DEEP, -DEEP - 20, 13));    // rubber feet, so it doesn't mark the wall
+    } else {
     // wedges knocked into the corners of the stretcher, two each
     const block = (pts, z0, z1, tone) => {                      // pts as you'd see them from behind, x and y from the top left
       const w = (x, y, z, n, t) => put(W / 2 - x, H / 2 - y, z, n[0], n[1], n[2], t, tone, 9), cx = pts.reduce((m, q) => m + q[0], 0) / pts.length, cy = pts.reduce((m, q) => m + q[1], 0) / pts.length;
@@ -91,9 +116,11 @@
       lp.push(put(W / 2 - LX - u * LW, H / 2 - LY - v2 * LH, -66 - curl(u, v2), -dx, dy * -1 * -1, -1, u, v2, 10)); }
     for (let j = 0; j < 22; j++) for (let i = 0; i < 34; i++) { const q = j * 35 + i; quad(lp[q], lp[q + 35], lp[q + 36], lp[q + 1]); }
 
+    }
+
     // the back of the carving, then the front. they've got soft edges so they go last
     flat(0, 0, W, H, -LIP, -1, 3);
-    const nx = 196, ny = 247, step = new Map();
+    const [nx, ny] = lay(196, 247), step = new Map();
     const pt = (i, j) => { const key = j * (nx + 1) + i; if (!step.has(key)) { const x = i / nx * W, y = j / ny * H; step.set(key, put(x - W / 2, H / 2 - y, lift(x, y), 0, 0, 1, i / nx, j / ny, 0)); } return step.get(key); };
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const x = Math.round(i / nx * gw), y = Math.round(j / ny * gh); let any = 0;
@@ -109,18 +136,18 @@
     out vec3 at, obj; out vec2 uv; out vec3 n0; flat out int k;
     void main() {
       vec3 p = rot * (pos + vec3(0, 0, ${DEEP / 2}.)); p.z -= ${DEEP / 2}.;            // it turns around its middle
-      at = p / ${H}.; obj = pos; uv = tex; n0 = nor; k = int(kind + .5);
+      at = p / ${fl(H)}; obj = pos; uv = tex; n0 = nor; k = int(kind + .5);
       p *= view.z; p.z += push;
       float w = 1300. - p.z; gl_Position = vec4(p.xy * 1300. / view.xy, 1.5 * w - 1250., w);
     }`;
   const FRAG = `#version 300 es
-    precision highp float; precision highp int;
+    precision highp float; precision highp int; const bool modern = ${!!modern};
     in vec3 at, obj, n0; in vec2 uv; flat in int k; out vec4 o;
     uniform sampler2D gilt, giltHigh, art, artHigh, back, backHigh, label; uniform mat3 rot; uniform vec3 lamp; uniform float unit, res;
     float h1(vec2 p) { uvec2 q = uvec2(ivec2(p) + 40000); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n = (n ^ (n >> 15)) * 2246822519u; n ^= n >> 13; return float(n & 0xffffffu) / 16777215.; }
     float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.), f.x), f.y); }
     float fbm(vec2 p) { float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a * n2(p); p = p * 2.03 + 17.3; a *= .5; } return s; }
-    vec2 bump(sampler2D t, vec2 q, float far) { vec2 d = max(vec2(far / res) / vec2(${W}., ${H}.) , 1. / vec2(textureSize(t, 0)));
+    vec2 bump(sampler2D t, vec2 q, float far) { vec2 d = max(vec2(far / res) / vec2(${fl(W)}, ${fl(H)}) , 1. / vec2(textureSize(t, 0)));
       return vec2(texture(t, q - vec2(d.x, 0)).r - texture(t, q + vec2(d.x, 0)).r, texture(t, q + vec2(0, d.y)).r - texture(t, q - vec2(0, d.y)).r); }
     // how much a raised edge shades what's under it. d is how far in you are, in screen pixels
     float under(float d, float off, float soft) { return 1. - smoothstep(off - soft, off + soft, d); }
@@ -132,6 +159,8 @@
       vec3 sky = mix(vec3(.05, .045, .05), vec3(.34, .33, .32), smoothstep(-.6, .9, d.y));
       return sky + vec3(1., .96, .88) * pane * 2.6 * step(0., d.z + .4) + vec3(.9, .82, .7) * fill * .35 + vec3(.05, .10, .62) * smoothstep(.15, -.7, d.z);
     }
+    const vec4 CLIP[6] = vec4[6](${CLIPS.map(([a, b]) => `vec4(${[...a, ...b].map(fl)})`)});
+    float pill(vec2 p, vec4 c) { vec2 a = p - c.xy, b = c.zw - c.xy; return length(a - b * clamp(dot(a, b) / dot(b, b), 0., 1.)); }
     void main() {
       vec3 c, n = n0; float mirror = 0., film = 0.; float a = 1., dull = 20., wet = 0., keep = .8, ao = 1.; vec3 tint = vec3(1.);
       vec2 lean = clamp(vec2(.9 - lamp.x * .8, lamp.y * .8), vec2(.25), vec2(1.3));    // shadows stretch away from the lamp
@@ -139,16 +168,17 @@
         vec4 t = texture(gilt, uv, -.8); if (t.a < .02) discard;
         c = t.rgb / max(t.a, .02); a = t.a; c *= c;
         n = vec3(bump(giltHigh, uv, 1.1) * 5., 1); wet = .95; tint = vec3(1., .78, .36); keep = .7; ao = 1.16;
-        float hi = texture(giltHigh, uv, 1.).r; vec2 q = uv * vec2(1574., 1981.);
+        float hi = texture(giltHigh, uv, 1.).r; vec2 q = uv * vec2(${fl(W)}, ${fl(H)});
         float leaf = smoothstep(.02, .12, dot(c, vec3(.4)));                 // only the gold's crinkly
         n.xy += leaf * (vec2(n2(q * .33), n2(q * .33 + 50.)) - .5) * .34 + leaf * (vec2(h1(floor(q * .7)), h1(floor(q * .7) + 99.)) - .5) * .13;   // leaf's never quite smooth
         mirror = .62 * smoothstep(.50, .86, hi) * smoothstep(.02, .30, dot(c, vec3(.4))); film = .10 * (1. - smoothstep(.02, .10, dot(c, vec3(.4)))); wet *= mix(.25, 1., smoothstep(.03, .15, c.r));
       } else if (k == 1) {                                     // the paint
-        vec2 q = (uv - vec2(.06036, .04392)) / vec2(.87865, .91166); q = (q - .5) / 1.006 + .5;
-        c = texture(art, q, -.8).rgb; c *= c; n = vec3(bump(artHigh, q, 1.1) * 3.4, 1); dull = 46.; wet = .16; tint = vec3(1., .95, .84); keep = .92;
-        vec2 e = (uv - vec2(.06036, .04392)) * vec2(${W}., ${H}.) * unit, f = (vec2(.93901, .95558) - uv) * vec2(${W}., ${H}.) * unit; float s = clamp(unit / .3, .5, 1.6); e /= s; f /= s;
+        vec2 q = (uv - vec2(${lay(0.06036, 0.04392)})) / vec2(${lay(0.87865, 0.91166)}); q = (q - .5) / 1.006 + .5;
+        if (modern) { q.x = (q.x - .5) * .98 + .5; c = texture(art, q, -.8).rgb; c *= c; n = vec3(0, 0, 1); keep = .35; }      // a photo, behind glass
+        else { c = texture(art, q, -.8).rgb; c *= c; n = vec3(bump(artHigh, q, 1.1) * 3.4, 1); } dull = 46.; wet = .16; tint = vec3(1., .95, .84); if (!modern) keep = .92;
+        vec2 e = (uv - vec2(${lay(0.06036, 0.04392)})) * vec2(${fl(W)}, ${fl(H)}) * unit, f = (vec2(${lay(0.93901, 0.95558)}) - uv) * vec2(${fl(W)}, ${fl(H)}) * unit; float s = clamp(unit / .3, .5, 1.6); e /= s; f /= s;
         ao = (1. - .58 * max(under(e.x, 17. * lean.x + 4., 12.), under(e.y, 21. * lean.y + 4., 12.))) * (1. - .42 * max(under(e.x, 11. * lean.x + 2., 4.5), under(e.y, 13. * lean.y + 2., 4.5))) * (1. - .4 * max(under(f.x, 9., 6.), under(f.y, 9., 6.)));
-        ao *= ao; film = .05;                                  // old varnish
+        ao *= ao; film = modern ? .13 : .05;                                  // old varnish
       } else if (k == 2) {                                     // the sides of the carving: gold, worn to red clay, then bare chalk and wood
         float along = obj.x + obj.y * .96, z = uv.x; vec2 q = vec2(along, obj.z);
         float w = fbm(q * vec2(.02, .05)), fine = fbm(q * vec2(.11, .16));
@@ -159,9 +189,35 @@
         wet = .55 * (1. - smoothstep(.55, .9, z)); tint = vec3(1., .74, .34); ao = mix(1.1, .55, z) * mix(1., .55, uv.y);
       } else if (k == 3) {                                     // behind the carving, where nobody gilds
         vec2 m = vec2(1. - uv.x, uv.y); a = smoothstep(.3, .7, texture(gilt, m).a); if (a < .02) discard;
-        vec2 q = uv * vec2(${W}., ${H}.); float f = fbm(q * .035), g = fbm(q * vec2(.3, .3));
+        vec2 q = uv * vec2(${fl(W)}, ${fl(H)}); float f = fbm(q * .035), g = fbm(q * vec2(.3, .3));
         c = mix(vec3(.10, .052, .022), vec3(.30, .18, .085), f * .8 + g * .35); c = mix(c, vec3(.50, .29, .07), smoothstep(.60, .72, fbm(q * .05 + 20.)) * .7);
         n = vec3(bump(giltHigh, m, 2.) * vec2(-3., 3.) + (vec2(n2(q * .16), n2(q * .16 + 30.)) - .5) * .7, 1.); n.xz *= -1.; wet = .08; ao = .8;
+      } else if (modern && (k == 4 || k == 6)) {               // birch ply, cut clean, so you see the layers
+        bool tall = abs(n0.x) > .5; float s = tall ? obj.y : obj.x, z = -obj.z - ${fl(LIP)}, l = z / ${fl((DEEP - LIP) / 7)}, f = fract(l), m = mod(floor(l), 2.);
+        float fib = n2(vec2(s * mix(.03, .55, m), z * mix(.9, .5, m))), old = fbm(vec2(s * .006, floor(l) * 7.));
+        c = mix(vec3(.66, .49, .29), vec3(.40, .255, .125), m) * (.74 + .34 * fib) * (.84 + .34 * old); c *= 1. - .55 * smoothstep(.10, .0, min(f, 1. - f));
+        c = mix(c, vec3(.10, .06, .03), smoothstep(.80, .84, n2(vec2(s * .012, floor(l) * 9. + 3.))) * m * .75);      // the odd gap in the core
+        ao = k == 4 ? mix(.42, 1.08, smoothstep(0., .3, uv.x)) : mix(1., .55, uv.x); wet = .05; n += (tall ? vec3(0, 0, 1) : vec3(0, 0, 1)) * (fib - .5) * .12;
+      } else if (modern && k == 5) {                           // its face, sanded and waxed
+        vec2 p = uv * vec2(${fl(W)}, ${fl(H)}), e = min(p, vec2(${fl(W)}, ${fl(H)}) - p); bool up = e.x < ${fl(HOLE[0])}; vec2 q = up ? p.yx + vec2(0, 900) : p;
+        float wav = fbm(q * vec2(.0022, .016)) * 4., ring = fract(q.y * .016 + wav), fib = n2(q * vec2(.02, .8)) * .6 + n2(q * vec2(.05, 1.7)) * .4, fleck = smoothstep(.80, .90, n2(q * vec2(.05, .42)));
+        c = mix(vec3(.70, .525, .32), vec3(.56, .39, .215), smoothstep(.35, 1., ring) * .6) * (.86 + .2 * fib); c = mix(c, vec3(.42, .27, .13), fleck * .35);
+        if (up) c *= 1. - .6 * smoothstep(2.2, .6, min(abs(e.y - ${fl(HOLE[1])}), 9.)); n = vec3((fib - .5) * .10, 0, -1); dull = 26.; wet = .12; film = .05; ao = 1.02;
+        for (int i = 0; i < 6; i++) ao *= 1. - .5 * (1. - smoothstep(18., 31., pill(p - lean * 7., CLIP[i])));
+        float x = p.x - ${fl(W / 2)} - 11. * .9 * lean.x, y = ${fl(0.16 * H)} + 34. * (1. - x * x / ${fl(WIRE * WIRE)}) + 10. * lean.y; if (abs(x) < ${fl(WIRE)}) ao *= 1. - .42 * (1. - smoothstep(2., 9., abs(p.y - y)));
+      } else if (modern && k == 7) {                           // museum board, with the words printed on
+        vec2 p = uv * vec2(${fl(W)}, ${fl(H)}); float tooth = fbm(p * .35); c = vec3(.80, .79, .765) * (.965 + .07 * tooth) * (.97 + .06 * fbm(p * .006));
+        float ink = texture(back, uv, -.6).a; c = mix(c, texture(back, uv, -.6).rgb / max(ink, .01) * .05 + .004, ink * (.985 + .015 * tooth));
+        n = vec3((n2(p * .5) - .5) * .05, (n2(p * .5 + 70.) - .5) * .05, -1); dull = 12.; wet = .03; ao = 1.04;
+        vec2 e = p - ${`vec2(${fl(HOLE[0])}, ${fl(HOLE[1])})`}, f = vec2(${fl(W)}, ${fl(H)}) - p - ${`vec2(${fl(HOLE[0])}, ${fl(HOLE[1])})`};
+        ao *= 1. - .52 * max(under(e.x, 44. * lean.x, 17.), under(e.y, 48. * lean.y, 17.)); ao *= 1. - .22 * max(under(f.x, 4., 12.), under(f.y, 4., 12.));
+        for (int i = 0; i < 6; i++) ao *= 1. - .42 * (1. - smoothstep(10., 38., pill(p - lean * 50., CLIP[i])));
+        float x = p.x - ${fl(W / 2)} - 62. * .9 * lean.x, y = ${fl(0.16 * H)} + 34. * (1. - x * x / ${fl(WIRE * WIRE)}) + 58. * lean.y; if (abs(x) < ${fl(WIRE)}) ao *= 1. - .30 * (1. - smoothstep(2., 13., abs(p.y - y)));
+      } else if (k == 11) {                                    // brushed steel
+        float br = n2(obj.xy * (abs(uv.x) > abs(uv.y) ? vec2(.05, 2.2) : vec2(2.2, .05))); c = vec3(.34, .345, .35) * (.85 + .3 * br); n.xy += (br - .5) * .16; wet = .5; dull = 18.; tint = vec3(1., .98, .95); mirror = .72;
+      } else if (k == 12) {                                    // a hex screw
+        float r6 = max(abs(uv.x) * .866 + abs(uv.y) * .5, abs(uv.y)); c = vec3(.30); n.xy += uv * vec2(-.5, -.5) * smoothstep(.5, 1., length(uv)); wet = .6; dull = 30.; tint = vec3(1.); mirror = .8; ao = mix(.12, 1., smoothstep(.44, .52, r6)); mirror *= ao;
+      } else if (k == 13) { c = vec3(.016); n.xy += uv * vec2(-.5, -.5) * smoothstep(.3, 1., length(uv)); wet = .22; dull = 9.; film = .05;        // rubber
       } else if (k == 4 || k == 6) {                           // plain wood edges
         bool tall = abs(n0.x) > .5; vec2 q = tall ? vec2(obj.y, obj.z + obj.x) : vec2(obj.x, obj.z + obj.y);
         float ring = fract(q.y * .06 + fbm(q * vec2(.0015, .012)) * 6.), fib = n2(q * vec2(.03, .9)) * .6 + n2(q * vec2(.07, 1.9)) * .4, old = fbm(q * vec2(.006, .02) + 7.);
@@ -172,7 +228,7 @@
         else ao = mix(.95, .42, z);
         vec2 t = (vec2(n2(q * vec2(.03, .9) + 3.), n2(q * vec2(.03, .9) + 9.)) - .5) * .35; n += tall ? vec3(0, t.x * .3, t.y) : vec3(t.x * .3, 0, t.y);
       } else if (k == 8) {                                     // steel, a bit rusty
-        float tw = sin((uv.x + uv.y) * 6.2832 * 2.), r = fbm(obj.xy * .09); c = mix(vec3(.30, .28, .25), vec3(.20, .085, .03), smoothstep(.42, .66, r)); n.xy += tw * .25 * vec2(.7, .7); wet = .6; dull = 22.; tint = vec3(1., .95, .88); ao = .85 + .25 * tw; mirror = .7 * (1. - .75 * smoothstep(.42, .66, r));
+        float tw = sin((uv.x + uv.y) * 6.2832 * 2.), r = modern ? 0. : fbm(obj.xy * .09); c = mix(vec3(.30, .28, .25), vec3(.20, .085, .03), smoothstep(.42, .66, r)); n.xy += tw * .25 * vec2(.7, .7); wet = .6; dull = 22.; tint = vec3(1., .95, .88); ao = .85 + .25 * tw; mirror = .7 * (1. - .75 * smoothstep(.42, .66, r));
       } else if (k == 9) {                                     // the wedges, newer wood
         vec2 q = obj.xy * (mod(uv.y, 2.) > .5 ? 1. : 1.) + uv.y * 77.; if (mod(uv.y, 2.) < .5) q = q.yx; float fib = n2(q * vec2(.05, 1.1)) * .6 + n2(q * vec2(.1, 2.3)) * .4, ring = fract(q.y * .11 + fbm(q * vec2(.01, .05)) * 2.);
         c = mix(vec3(.50, .33, .16), vec3(.30, .17, .07), ring * .5) * (.66 + .5 * fib) * (.75 + .5 * fbm(q * .03)); c *= mix(1., .55, uv.x * abs(n0.z - 1.) * .5); n += vec3(0, (fib - .5) * .3, 0); wet = .10; dull = 16.;
@@ -181,11 +237,11 @@
         vec2 q = uv * vec2(630., 370.); n = vec3(n.xy * 1.15 + (vec2(n2(q * .25), n2(q * .25 + 60.)) - .5) * .10 + (vec2(n2(q * .03), n2(q * .03 + 60.)) - .5) * .16, n.z); dull = 9.; wet = .05; ao = 1.05;
       } else {                                                 // the back, painted onto the layers
         c = texture(back, uv, -.7).rgb; c *= c; vec2 b = bump(backHigh, uv, 1.2); n = vec3(-b.x, b.y, -1. / (k == 7 ? 2.1 : 2.3)); dull = k == 7 ? 8. : 22.; wet = k == 7 ? .03 : .16; ao = 1.1; film = k == 7 ? 0. : .016;
-        vec2 p = uv * vec2(${W}., ${H}.);
+        vec2 p = uv * vec2(${fl(W)}, ${fl(H)});
         if (k == 7) { float t = p.y < 990. ? 234. : 1046.; vec2 e = p - vec2(236., t); ao *= 1. - .5 * max(under(e.x, 42. * lean.x, 16.), under(e.y, 46. * lean.y, 16.));
           for (int i = 0; i < 2; i++) { float d = i == 0 ? 7. : 40.; vec2 l = (p - lean * d * .9 - vec2(275., 1235.)) / vec2(630., 370.); float far = smoothstep(.55, 1., (l.x + l.y) * .5); if (l.x > -.1 && l.y > -.1 && l.x < 1.1 && l.y < 1.1) ao *= 1. - (i == 0 ? .5 : .42 * far) * texture(label, l, i == 0 ? 2.6 : 4.).a; } }
         else if (p.x > 109. && p.x < 1465. && p.y > 107. && p.y < 1874.) { vec2 e = p - vec2(106., 104.); ao *= 1. - .48 * max(under(e.x, 42. * lean.x, 12.), under(e.y, 46. * lean.y, 12.)); }
-        float d = k == 7 ? 110. : p.x > 109. && p.x < 1465. ? 56. : 11., x = (p.x - ${W / 2}.) - d * (.9 * lean.x), y = .16 * ${H}. + 34. * (1. - x * x / 462400.) + d * lean.y * .9;
+        float d = k == 7 ? 110. : p.x > 109. && p.x < 1465. ? 56. : 11., x = (p.x - ${fl(W / 2)}) - d * (.9 * lean.x), y = .16 * ${fl(H)} + 34. * (1. - x * x / 462400.) + d * lean.y * .9;
         if (abs(x) < 690.) ao *= 1. - (k == 7 ? .26 : .42) * (1. - smoothstep(2., k == 7 ? 15. : 9., abs(p.y - y)));
       }
       n = normalize(rot * normalize(n));
@@ -194,11 +250,11 @@
       vec3 h = normalize(to + vec3(0, 0, 1));
       float shine = max(pow(max(dot(n, h), 0.), dull) - pow(max(dot(g, h), 0.), dull) * (k == 2 || k == 8 ? .0 : 1.), 0.);
       float pool = 1.1 - .3 * smoothstep(.2, 1.6, distance(at.xy, vec2((lamp.x - .5) * ${(W / H).toFixed(5)}, lamp.y - .5)));
-      if (k == 2 || k == 4 || k == 6) lit = lit * 1.05 + .16 + .12 * max(n.y, 0.);     // light off the wall gets round the sides
+      if (k == 2 || k == 4 || k == 6 || (modern && k > 10)) lit = lit * 1.05 + .16 + .12 * max(n.y, 0.);     // light off the wall gets round the sides
       c = c * mix(1., lit, keep) * pool * ao + tint * wet * shine * (k == 1 ? ao : 1.);
       if (mirror > 0. || film > 0.) {
         vec3 d = reflect(vec3(0, 0, -1), n); float edge = pow(1. - max(n.z, 0.), 4.);
-        if (mirror > 0.) { vec3 metal = k == 8 ? vec3(.62, .60, .56) : vec3(1., .66, .23); c = mix(c, c * .50 + metal * metal * pow(room(d), vec3(1.25)) * (.12 + 1.15 * dot(c, vec3(.4))), mirror) + metal * edge * mirror * .25; }
+        if (mirror > 0.) { vec3 metal = k >= 8 ? vec3(.47, .475, .48) : vec3(1., .66, .23); c = mix(c, c * .50 + metal * metal * pow(room(d), vec3(1.25)) * (.12 + 1.15 * dot(c, vec3(.4))), mirror) + metal * edge * mirror * .25; }
         if (film > 0.) {
           vec3 eye = normalize(vec3(at.xy * .9, -1.6)), v = reflect(eye, normalize(mix(g, n, k == 1 ? .22 : .6)));
           vec2 w = v.xy / max(v.z, .2) - vec2(.62, .30); float sheen = smoothstep(.34, .10, abs(w.x + w.y * .25)) * smoothstep(.75, .25, abs(w.y));
@@ -215,11 +271,11 @@
   const CAST = `#version 300 es
     precision highp float; in vec2 p; out vec4 o; uniform sampler2D gilt; uniform mat3 rot; uniform vec2 size, slant; uniform float gap;
     float hit(vec3 a, vec3 d) {
-      vec3 i = 1. / (d + vec3(equal(d, vec3(0))) * 1e-5), m = -i * a, n = abs(i) * vec3(${W / 2 - BOX[0]}., ${(H / 2 - BOX[1]).toFixed(1)}, ${DEEP / 2}.), lo = m - n, hi = m + n;
+      vec3 i = 1. / (d + vec3(equal(d, vec3(0))) * 1e-5), m = -i * a, n = abs(i) * vec3(${fl(W / 2 - BOX[0])}, ${fl(H / 2 - BOX[1])}, ${fl(DEEP / 2)}), lo = m - n, hi = m + n;
       float far = min(min(hi.x, hi.y), hi.z);
       if (far > max(max(max(lo.x, lo.y), lo.z), 0.)) return smoothstep(0., 190., far);   // fades out where it'd touch the wall
-      float t = (54. - a.z) * i.z; if (t < 0.) return 0.;                     // missed the box, so try the carving that sticks out past it
-      vec2 q = (a + d * t).xy / vec2(${W}., -${H}.) + .5; return q == clamp(q, 0., 1.) ? textureLod(gilt, q, 3.).a * smoothstep(0., 130., t) : 0.;
+      float t = (${fl(DEEP / 2 - 30)} - a.z) * i.z; if (t < 0.) return 0.;                     // missed the box, so try the carving that sticks out past it
+      vec2 q = (a + d * t).xy / vec2(${fl(W)}, -${fl(H)}) + .5; return q == clamp(q, 0., 1.) ? textureLod(gilt, q, 3.).a * smoothstep(0., 130., t) : 0.;
     }
     float seen(float n, float wide, vec2 lean) { float s = 0.; for (float i = .5; i < n; i++) { float r = sqrt(i / n) * wide, t = i * 2.39996; s += hit(vec3(p, -gap) * rot, vec3(lean + r * vec2(cos(t), sin(t)), 1) * rot); } return s / n; }
     void main() {
@@ -231,7 +287,7 @@
   const start = async () => {
     const cv = document.createElement("canvas"), gl = cv.getContext("webgl2", { antialias: true });
     if (!gl) return;
-    const pics = await Promise.all(["frame.webp?v=3", "frame-height.webp", "angel.webp", "angel-height.webp"].map((s) => get("assets/" + s)));
+    const pics = await Promise.all(files.map((s) => get("assets/" + s)));
     const program = (...src) => {
       const pr = gl.createProgram();
       src.forEach((t, i) => { const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER); gl.shaderSource(s, t); gl.compileShader(s); gl.attachShader(pr, s); });
@@ -260,7 +316,6 @@
     [[3, 0], [3, 12], [2, 24], [1, 32]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 36, o); });
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-    const ROOM = 1.9;                                           // spare space round it, for when it swings out and for its shadow
     const dark = gl.createTexture(), pad = gl.createFramebuffer(); let wide = 1, tall = 1, dw = 1, dh = 1;
     gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, dark);
     [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(([a, b]) => gl.texParameteri(gl.TEXTURE_2D, a, b));
@@ -300,21 +355,21 @@
       show(); id = on ? requestAnimationFrame(loop) : 0;
     };
     fit(); show();
-    cv.className = "solid"; cv.ariaHidden = "true"; hang.append(cv); [turn, far, near].forEach((e) => e.classList.add("under"));
+    cv.className = "solid"; cv.style.cssText = `left: ${50 - ROOM * 50}%; top: ${50 - ROOM * 50}%; width: ${ROOM * 100}%; height: ${ROOM * 100}%`; cv.ariaHidden = "true"; hang.append(cv); [turn, far, near].forEach((e) => e.classList.add("under"));
     addEventListener("resize", () => { fit(); show(); });
     cv.addEventListener("webglcontextlost", () => { on = false; cv.remove(); flip.remove(); [turn, far, near].forEach((e) => e.classList.remove("under")); });   // back to the flat picture
 
     // ---- turning it over ----
     const flip = document.createElement("button");
-    flip.className = "flip"; flip.type = "button"; flip.ariaLabel = "Turn the painting over";
+    flip.className = "flip"; flip.type = "button"; flip.ariaLabel = names[0];
     hang.append(flip);
-    const back = Promise.all(["back.webp", "back-height.webp", "label.webp"].map((s) => get("assets/" + s))).then((p) => p.forEach((i, n) => load(i, n + 4)));
+    const back = (lettering ? lettering(W, H) : Promise.all(["back.webp", "back-height.webp", "label.webp"].map((s) => get("assets/" + s)))).then((p) => p.forEach((i, n) => load(i, n + 4)));
     back.catch(() => flip.remove());
     flip.addEventListener("click", async (e) => {
       await back;
       const r = hang.getBoundingClientRect(), way = e.detail && e.clientX < r.left + r.width / 2 ? -1 : 1;    // the side you press goes away from you
       goal += way; const seen = goal % 2 !== 0;
-      flip.ariaLabel = seen ? "The back reads: The Angel Binding Satan, Philip James de Loutherbourg, 1797. Turn it back round" : "Turn the painting over";
+      flip.ariaLabel = names[+seen];
       if (calm) { angle = goal; show(); }
     });
     if (calm) return;
@@ -327,6 +382,27 @@
       hang.addEventListener("pointerleave", () => { over = false; });
     }
   };
-  const go = () => start().catch((e) => console.warn("painting stays flat:", e.message));
+  start().catch((e) => console.warn("the picture stays flat:", e.message));
+  };
+
+  // the photo's back. it's just type, so it's drawn here in the site's own font
+  const sunrise = async (W, H) => {
+    const c = document.createElement("canvas"), g = c.getContext("2d"), logo = await get("assets/fountain.webp"); c.width = W; c.height = H;
+    await document.fonts.load('500 190px "Host Grotesk"');
+    g.font = '500 190px "Host Grotesk", sans-serif'; g.letterSpacing = "-8px"; g.fillStyle = "#0a0a0a";
+    g.fillText("Senior Sunrise", 212, H - 464); g.fillText("May 29, 2026", 212, H - 270);
+    for (let i = 0; i < 3; i++) g.drawImage(logo, 0, 0, logo.width / 16, logo.height, W - 212 - 210, H - 262 - 241, 210, 241);      // thin lines, so it's inked three times
+    return [c];
+  };
+  const go = () => {
+    solid(document.querySelector(".wall .hang"), { W: 1574, H: 1981, DEEP: 168, ROOM: 1.9, pics: ["frame.webp?v=3", "frame-height.webp", "angel.webp", "angel-height.webp"],
+      names: ["Turn the painting over", "The back reads: The Angel Binding Satan, Philip James de Loutherbourg, 1797. Turn it back round"] });
+    const me = document.querySelector(".about .hang");           // this one can wait till you're near it
+    const io = new IntersectionObserver((es) => { if (!es.some((e) => e.isIntersecting)) return; io.disconnect();
+      solid(me, { W: 1981, H: 1574, DEEP: 160, ROOM: 1.6, modern: true, lettering: sunrise, pics: ["frame-wide.webp", "frame-height-wide.webp", "about.webp"],
+        names: ["Turn the photo over", "The back reads: Senior Sunrise, May 29, 2026. Turn it back round"] });
+    }, { rootMargin: "80% 0px" });
+    io.observe(me);
+  };
   if (document.readyState === "complete") go(); else addEventListener("load", go, { once: true });
 })();
