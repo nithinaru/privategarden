@@ -1,0 +1,297 @@
+// the painting on the first screen, as a solid thing. carved front, real sides, and a back.
+// click it and it turns over. everything's measured in the frame picture's own pixels, 1574 x 1981
+(() => {
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const hang = document.querySelector(".wall .hang"), turn = hang.querySelector(".turn"), glow = document.querySelector(".wall .glow");
+  const [far, near] = hang.querySelectorAll(".shade");
+  const W = 1574, H = 1981, LIP = 62, DEEP = 168;             // the carving's 62 thick, then there's a plain box behind it
+  const BOX = [62, 50], HOLE = [106, 104], BARS = [110, 108], GAP = [236, 234];   // how far in each layer starts
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const get = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
+  const pixels = (img, w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
+  const sag = (x) => 0.34 * H - 34 * (1 - (x / 680) ** 2);      // the hanging wire
+
+  // ---- the shape ----
+  const build = (frame, high) => {
+    const v = [], idx = [];
+    const put = (x, y, z, nx, ny, nz, u, w, kind) => v.push(x, y, z, nx, ny, nz, u, w, kind) / 9 - 1;
+    const quad = (a, b, c, d) => idx.push(a, b, c, a, c, d);
+    const flat = (x0, y0, x1, y1, z, face, kind) => {           // a flat piece. x and y from the top left, as you'd see it from that side
+      const p = (x, y) => put(face * (x - W / 2), H / 2 - y, z, 0, 0, face, x / W, y / H, kind);
+      quad(p(x0, y0), p(x0, y1), p(x1, y1), p(x1, y0));
+    };
+    const ring = ([ox, oy], [ix, iy], z, kind) => { flat(ox, oy, W - ox, iy, z, -1, kind); flat(ox, H - iy, W - ox, H - oy, z, -1, kind); flat(ox, iy, ix, H - iy, z, -1, kind); flat(W - ix, iy, W - ox, H - iy, z, -1, kind); };
+    const walls = (x0, y0, x1, y1, z0, z1, out, kind) => [[x0, y0, x0, y1, -1, 0], [x1, y1, x1, y0, 1, 0], [x1, y0, x0, y0, 0, 1], [x0, y1, x1, y1, 0, -1]].forEach(([ax, ay, bx, by, nx, ny]) => {
+      const p = (x, y, z, t) => put(x - W / 2, H / 2 - y, z, nx * out, ny * out, 0, t, 0, kind);
+      quad(p(ax, ay, z0, 0), p(ax, ay, z1, 1), p(bx, by, z1, 1), p(bx, by, z0, 0));
+    });
+
+    // the sides of the carving follow its outline, wherever the picture goes from gold to nothing
+    const gw = 525, gh = 660, sx = W / gw, sy = H / gh, px = pixels(frame, gw, gh), hp = pixels(high, 262, 330);
+    const a = (i, j) => (i < 0 || j < 0 || i >= gw || j >= gh ? 0 : px[(j * gw + i) * 4 + 3] / 255);
+    const lift = (x, y) => { const i = clamp(x / W * 262 - 0.5, 0, 260.99), j = clamp(y / H * 330 - 0.5, 0, 328.99), i0 = i | 0, j0 = j | 0, f = i - i0, g = j - j0, t = (m, n) => hp[(n * 262 + m) * 4] / 255;
+      return ((t(i0, j0) * (1 - f) + t(i0 + 1, j0) * f) * (1 - g) + (t(i0, j0 + 1) * (1 - f) + t(i0 + 1, j0 + 1) * f) * g - 0.82) * 105; };
+    const slope = (x, y) => { let gx = 0, gy = 0; const i = Math.round(x / sx - 0.5), j = Math.round(y / sy - 0.5);
+      for (let m = -3; m <= 3; m++) for (let n = -3; n <= 3; n++) { const q = a(i + m, j + n); gx -= m * q; gy -= n * q; }
+      const l = Math.hypot(gx, gy) || 1; return [gx / l, -gy / l]; };
+    const wall = (x0, y0, x1, y1) => {
+      const inside = Math.abs(x0 / W - 0.5) < 0.455 && Math.abs(y0 / H - 0.5) < 0.462 ? 1 : 0;
+      const p = (x, y, t) => { const [nx, ny] = slope(x, y); return put(x - W / 2, H / 2 - y, t ? -LIP : lift(x, y), nx, ny, 0, t, inside, 2); };
+      quad(p(x0, y0, 0), p(x0, y0, 1), p(x1, y1, 1), p(x1, y1, 0));
+    };
+    for (let j = -1; j < gh; j++) for (let i = -1; i < gw; i++) {
+      const c = [a(i, j), a(i + 1, j), a(i + 1, j + 1), a(i, j + 1)], pts = [], at = [[0, 0], [1, 0], [1, 1], [0, 1]];
+      for (let e = 0; e < 4; e++) { const m = c[e] - 0.5, n = c[(e + 1) % 4] - 0.5; if (m > 0 !== n > 0) { const t = m / (m - n), [ax, ay] = at[e], [bx, by] = at[(e + 1) % 4]; pts.push((i + 0.5 + ax + (bx - ax) * t) * sx, (j + 0.5 + ay + (by - ay) * t) * sy); } }
+      if (pts.length > 3) wall(...pts.slice(0, 4));
+      if (pts.length > 7) wall(...pts.slice(4, 8));
+    }
+
+    walls(BOX[0], BOX[1], W - BOX[0], H - BOX[1], -LIP + 2, -DEEP, 1, 4);
+    flat(95, 87, W - 95, H - 87, -50, 1, 1);                                                  // the painting
+    flat(GAP[0] - 20, GAP[1] - 20, W - GAP[0] + 20, H - GAP[1] + 20, -66, -1, 7);             // its linen
+    ring(BARS, GAP, -112, 5); flat(GAP[0], 934, W - GAP[0], 1046, -112, -1, 5);                 // the stretcher
+    walls(HOLE[0], HOLE[1], W - HOLE[0], H - HOLE[1], -DEEP, -106, -1, 6);
+    walls(GAP[0], GAP[1], W - GAP[0], 934, -112, -66, -1, 6); walls(GAP[0], 1046, W - GAP[0], H - GAP[1], -112, -66, -1, 6);
+    ring(BOX, HOLE, -DEEP, 5);
+
+    // the wire, and the two rings it's tied to
+    const tube = (pts, r, turns = 0) => { let last; pts.forEach(([x, y, z], i) => {
+      const [ax, ay, az] = pts[Math.max(0, i - 1)], [bx, by, bz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(bx - ax, by - ay, bz - az) || 1, tx = (bx - ax) / l, ty = (by - ay) / l;
+      const row = Array.from({ length: 9 }, (_, k) => { const t = k / 8 * Math.PI * 2, s = Math.sin(t), c = Math.cos(t), m = Math.hypot(tx, ty) || 1, nx = -ty / m * c, ny = tx / m * c; return put(x + nx * r, y + ny * r, z + s * r, nx, ny, s, k / 8, i * turns, 8); });
+      if (last) for (let k = 0; k < 8; k++) quad(last[k], row[k], row[k + 1], last[k + 1]);
+      last = row; }); };
+    tube(Array.from({ length: 61 }, (_, i) => { const x = -680 + i * 1360 / 60; return [x, sag(x), -DEEP - 12]; }), 4.2, 1.9);
+    [-1, 1].forEach((s) => {
+      const y = 0.34 * H, x = s * 703;
+      tube(Array.from({ length: 12 }, (_, i) => { const q = s * (676 - i * 5.5); return [q, sag(q), -DEEP - 12]; }), 7.5, 0.9);      // wound back on itself
+      tube(Array.from({ length: 25 }, (_, i) => { const t = i / 24 * Math.PI * 2; return [x - s * 6 + Math.cos(t) * 21, y + Math.sin(t) * 21, -DEEP - 11 - Math.cos(t) * s * 3]; }), 4.4);
+      tube([[x + s * 2, y - 17, -DEEP - 5], [x + s * 2, y - 16, -DEEP - 5], [x + s * 2, y + 16, -DEEP - 5], [x + s * 2, y + 17, -DEEP - 5]], 12);
+    });
+
+    // wedges knocked into the corners of the stretcher, two each
+    const block = (pts, z0, z1, tone) => {                      // pts as you'd see them from behind, x and y from the top left
+      const w = (x, y, z, n, t) => put(W / 2 - x, H / 2 - y, z, n[0], n[1], n[2], t, tone, 9), cx = pts.reduce((m, q) => m + q[0], 0) / pts.length, cy = pts.reduce((m, q) => m + q[1], 0) / pts.length;
+      quad(...pts.map(([x, y]) => w(x, y, z1, [(x - cx) * -0.004, (cy - y) * 0.004, -1], 0)));
+      pts.forEach(([x, y], i) => { const [x2, y2] = pts[(i + 1) % pts.length], ex = y2 - y, ey = x2 - x, l = Math.hypot(ex, ey), f = (((x + x2) / 2 - cx) * ex - ((y + y2) / 2 - cy) * ey > 0 ? 1 : -1) / l, n = [-ex * f, ey * f, 0]; quad(w(x, y, z1, n, 0), w(x, y, z0, n, 1), w(x2, y2, z0, n, 1), w(x2, y2, z1, n, 0)); });
+    };
+    for (let c = 0; c < 4; c++) for (let t = 0; t < 2; t++) {
+      const sx = c % 2 ? -1 : 1, sy = c < 2 ? 1 : -1, kx = c % 2 ? W - GAP[0] : GAP[0], ky = c < 2 ? GAP[1] : H - GAP[1], far = 84 + 7 * ((c + t) % 3), mid = 17 + c * 0.7;
+      block([[-10, mid - 3], [far, mid - 14], [far, mid + 14], [-10, mid + 3]].map(([m, n]) => (t ? [kx + sx * n, ky + sy * m] : [kx + sx * m, ky + sy * n])), t ? -72 : -84, t ? -84 - c : -104 - c * 2, c * 2 + t + 1);
+    }
+    // bent tacks. they go into the frame and lean on the stretcher
+    for (let i = 0; i < 10; i++) {
+      const [x, y] = i < 6 ? [i % 2 ? 1470 : 104, 420 + (i >> 1) * 570] : [i % 2 ? 1090 : 500, i < 8 ? 102 : 1879], d = i < 6 ? [i % 2 ? -1 : 1, 0.18 * (i % 3) - 0.15] : [0.2 * (i % 3) - 0.2, i < 8 ? 1 : -1];
+      const q = (t, z) => [W / 2 - x - d[0] * t, H / 2 - y - d[1] * t, z];
+      tube([q(-6, -136), q(4, -135), q(16, -131), q(30, -122), q(42, -116), q(50, -115), q(51, -115)], 4.6, 0.01);
+    }
+    // the label. glue's given up at one corner, so it's curling off the linen
+    const LX = 275, LY = 1235, LW = 630, LH = 370, curl = (u, v) => 3 + 46 * Math.max(0, (u + v - 1.42) / 0.58) ** 2.2 + 15 * Math.max(0, (1.25 - u - (1 - v) - 0.75) / 0.5) ** 2 + 2.2 * Math.sin(u * 9 + v * 4) * Math.sin(v * 7 + 1) + 7 * Math.max(0, 0.22 - v) * (1 - Math.abs(u - 0.55)) * 4;
+    const lp = [];
+    for (let j = 0; j <= 22; j++) for (let i = 0; i <= 34; i++) { const u = i / 34, v2 = j / 22, e = 0.01, dx = (curl(u + e, v2) - curl(u - e, v2)) / (2 * e * LW), dy = (curl(u, v2 + e) - curl(u, v2 - e)) / (2 * e * LH);
+      lp.push(put(W / 2 - LX - u * LW, H / 2 - LY - v2 * LH, -66 - curl(u, v2), -dx, dy * -1 * -1, -1, u, v2, 10)); }
+    for (let j = 0; j < 22; j++) for (let i = 0; i < 34; i++) { const q = j * 35 + i; quad(lp[q], lp[q + 35], lp[q + 36], lp[q + 1]); }
+
+    // the back of the carving, then the front. they've got soft edges so they go last
+    flat(0, 0, W, H, -LIP, -1, 3);
+    const nx = 196, ny = 247, step = new Map();
+    const pt = (i, j) => { const key = j * (nx + 1) + i; if (!step.has(key)) { const x = i / nx * W, y = j / ny * H; step.set(key, put(x - W / 2, H / 2 - y, lift(x, y), 0, 0, 1, i / nx, j / ny, 0)); } return step.get(key); };
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const x = Math.round(i / nx * gw), y = Math.round(j / ny * gh); let any = 0;
+      for (let m = -1; m < 5; m++) for (let n = -1; n < 5; n++) any = Math.max(any, a(x + m, y + n));
+      if (any > 0.01) quad(pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j));
+    }
+    return [new Float32Array(v), new Uint32Array(idx)];
+  };
+
+  const VERT = `#version 300 es
+    layout(location=0) in vec3 pos; layout(location=1) in vec3 nor; layout(location=2) in vec2 tex; layout(location=3) in float kind;
+    uniform mat3 rot; uniform vec4 view; uniform float push;
+    out vec3 at, obj; out vec2 uv; out vec3 n0; flat out int k;
+    void main() {
+      vec3 p = rot * (pos + vec3(0, 0, ${DEEP / 2}.)); p.z -= ${DEEP / 2}.;            // it turns around its middle
+      at = p / ${H}.; obj = pos; uv = tex; n0 = nor; k = int(kind + .5);
+      p *= view.z; p.z += push;
+      float w = 1300. - p.z; gl_Position = vec4(p.xy * 1300. / view.xy, 1.5 * w - 1250., w);
+    }`;
+  const FRAG = `#version 300 es
+    precision highp float; precision highp int;
+    in vec3 at, obj, n0; in vec2 uv; flat in int k; out vec4 o;
+    uniform sampler2D gilt, giltHigh, art, artHigh, back, backHigh, label; uniform mat3 rot; uniform vec3 lamp; uniform float unit, res;
+    float h1(vec2 p) { uvec2 q = uvec2(ivec2(p) + 40000); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n = (n ^ (n >> 15)) * 2246822519u; n ^= n >> 13; return float(n & 0xffffffu) / 16777215.; }
+    float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.), f.x), f.y); }
+    float fbm(vec2 p) { float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a * n2(p); p = p * 2.03 + 17.3; a *= .5; } return s; }
+    vec2 bump(sampler2D t, vec2 q, float far) { vec2 d = max(vec2(far / res) / vec2(${W}., ${H}.) , 1. / vec2(textureSize(t, 0)));
+      return vec2(texture(t, q - vec2(d.x, 0)).r - texture(t, q + vec2(d.x, 0)).r, texture(t, q + vec2(0, d.y)).r - texture(t, q - vec2(0, d.y)).r); }
+    // how much a raised edge shades what's under it. d is how far in you are, in screen pixels
+    float under(float d, float off, float soft) { return 1. - smoothstep(off - soft, off + soft, d); }
+    // the room it reflects: a tall window by the lamp, a softer one behind you, the blue wall, a dark floor
+    vec3 room(vec3 d) {
+      vec2 w = vec2((lamp.x - .5) * 1.5, lamp.y * .9 - .25), q = d.xy / max(d.z + .55, .12) - w;
+      float pane = smoothstep(.62, .46, abs(q.x)) * smoothstep(.95, .7, abs(q.y)) * (.35 + .65 * smoothstep(.02, .06, abs(q.x))) * (.35 + .65 * smoothstep(.02, .06, abs(abs(q.y) - .28)));
+      float fill = smoothstep(.9, .0, length(d.xy - vec2(.65, -.1)));
+      vec3 sky = mix(vec3(.05, .045, .05), vec3(.34, .33, .32), smoothstep(-.6, .9, d.y));
+      return sky + vec3(1., .96, .88) * pane * 2.6 * step(0., d.z + .4) + vec3(.9, .82, .7) * fill * .35 + vec3(.05, .10, .62) * smoothstep(.15, -.7, d.z);
+    }
+    void main() {
+      vec3 c, n = n0; float mirror = 0., film = 0.; float a = 1., dull = 20., wet = 0., keep = .8, ao = 1.; vec3 tint = vec3(1.);
+      vec2 lean = clamp(vec2(.9 - lamp.x * .8, lamp.y * .8), vec2(.25), vec2(1.3));    // shadows stretch away from the lamp
+      if (k == 0) {                                            // the gold
+        vec4 t = texture(gilt, uv, -.8); if (t.a < .02) discard;
+        c = t.rgb / max(t.a, .02); a = t.a; c *= c;
+        n = vec3(bump(giltHigh, uv, 1.1) * 5., 1); wet = .95; tint = vec3(1., .78, .36); keep = .7; ao = 1.16;
+        float hi = texture(giltHigh, uv, 1.).r; vec2 q = uv * vec2(1574., 1981.);
+        float leaf = smoothstep(.02, .12, dot(c, vec3(.4)));                 // only the gold's crinkly
+        n.xy += leaf * (vec2(n2(q * .33), n2(q * .33 + 50.)) - .5) * .34 + leaf * (vec2(h1(floor(q * .7)), h1(floor(q * .7) + 99.)) - .5) * .13;   // leaf's never quite smooth
+        mirror = .62 * smoothstep(.50, .86, hi) * smoothstep(.02, .30, dot(c, vec3(.4))); film = .10 * (1. - smoothstep(.02, .10, dot(c, vec3(.4)))); wet *= mix(.25, 1., smoothstep(.03, .15, c.r));
+      } else if (k == 1) {                                     // the paint
+        vec2 q = (uv - vec2(.06036, .04392)) / vec2(.87865, .91166); q = (q - .5) / 1.006 + .5;
+        c = texture(art, q, -.8).rgb; c *= c; n = vec3(bump(artHigh, q, 1.1) * 3.4, 1); dull = 46.; wet = .16; tint = vec3(1., .95, .84); keep = .92;
+        vec2 e = (uv - vec2(.06036, .04392)) * vec2(${W}., ${H}.) * unit, f = (vec2(.93901, .95558) - uv) * vec2(${W}., ${H}.) * unit; float s = clamp(unit / .3, .5, 1.6); e /= s; f /= s;
+        ao = (1. - .58 * max(under(e.x, 17. * lean.x + 4., 12.), under(e.y, 21. * lean.y + 4., 12.))) * (1. - .42 * max(under(e.x, 11. * lean.x + 2., 4.5), under(e.y, 13. * lean.y + 2., 4.5))) * (1. - .4 * max(under(f.x, 9., 6.), under(f.y, 9., 6.)));
+        ao *= ao; film = .05;                                  // old varnish
+      } else if (k == 2) {                                     // the sides of the carving: gold, worn to red clay, then bare chalk and wood
+        float along = obj.x + obj.y * .96, z = uv.x; vec2 q = vec2(along, obj.z);
+        float w = fbm(q * vec2(.02, .05)), fine = fbm(q * vec2(.11, .16));
+        vec3 gold = mix(vec3(.28, .135, .022), vec3(.66, .40, .095), w * .9 + fine * .35), clay = vec3(.23, .055, .022), wood = vec3(.20, .115, .05) * (.6 + .8 * fine);
+        c = mix(gold, clay, smoothstep(.50, .64, fine + z * .22 - .04) * .75); c = mix(c, wood, smoothstep(.62, .95, z + (w - .5) * .9) * (1. - uv.y));
+        mirror = .42 * (1. - smoothstep(.35, .75, z + (w - .5) * .6)) * (1. - uv.y * .6);
+        n += vec3(0, 0, 1) * ((n2(q * vec2(.05, .13)) - .5) * .9 + .22 * (1. - z)); n.xy += (vec2(n2(q * .12), n2(q * .12 + 40.)) - .5) * .55;
+        wet = .55 * (1. - smoothstep(.55, .9, z)); tint = vec3(1., .74, .34); ao = mix(1.1, .55, z) * mix(1., .55, uv.y);
+      } else if (k == 3) {                                     // behind the carving, where nobody gilds
+        vec2 m = vec2(1. - uv.x, uv.y); a = smoothstep(.3, .7, texture(gilt, m).a); if (a < .02) discard;
+        vec2 q = uv * vec2(${W}., ${H}.); float f = fbm(q * .035), g = fbm(q * vec2(.3, .3));
+        c = mix(vec3(.10, .052, .022), vec3(.30, .18, .085), f * .8 + g * .35); c = mix(c, vec3(.50, .29, .07), smoothstep(.60, .72, fbm(q * .05 + 20.)) * .7);
+        n = vec3(bump(giltHigh, m, 2.) * vec2(-3., 3.) + (vec2(n2(q * .16), n2(q * .16 + 30.)) - .5) * .7, 1.); n.xz *= -1.; wet = .08; ao = .8;
+      } else if (k == 4 || k == 6) {                           // plain wood edges
+        bool tall = abs(n0.x) > .5; vec2 q = tall ? vec2(obj.y, obj.z + obj.x) : vec2(obj.x, obj.z + obj.y);
+        float ring = fract(q.y * .06 + fbm(q * vec2(.0015, .012)) * 6.), fib = n2(q * vec2(.03, .9)) * .6 + n2(q * vec2(.07, 1.9)) * .4, old = fbm(q * vec2(.006, .02) + 7.);
+        c = mix(vec3(.30, .175, .08), vec3(.15, .078, .032), smoothstep(.3, .9, ring) * .55) * (.62 + .55 * fib) * (.6 + .8 * old);
+        float z = uv.x;
+        if (k == 4) { float p = fbm(q * vec2(.012, .05) + 31.); c = mix(c, vec3(.36, .235, .075) * (.75 + .4 * fib), smoothstep(.72, .30, p + z * .34 - .06) * .85);   // yellow wash, rubbed off where it's been held
+          c = mix(c, vec3(.55, .32, .07), smoothstep(.16, .0, z + (p - .5) * .3) * .5); ao = mix(.42, 1.05, smoothstep(0., .34, z)) * (1. - .35 * smoothstep(.95, 1., z)); wet = .07; }
+        else ao = mix(.95, .42, z);
+        vec2 t = (vec2(n2(q * vec2(.03, .9) + 3.), n2(q * vec2(.03, .9) + 9.)) - .5) * .35; n += tall ? vec3(0, t.x * .3, t.y) : vec3(t.x * .3, 0, t.y);
+      } else if (k == 8) {                                     // steel, a bit rusty
+        float tw = sin((uv.x + uv.y) * 6.2832 * 2.), r = fbm(obj.xy * .09); c = mix(vec3(.30, .28, .25), vec3(.20, .085, .03), smoothstep(.42, .66, r)); n.xy += tw * .25 * vec2(.7, .7); wet = .6; dull = 22.; tint = vec3(1., .95, .88); ao = .85 + .25 * tw; mirror = .7 * (1. - .75 * smoothstep(.42, .66, r));
+      } else if (k == 9) {                                     // the wedges, newer wood
+        vec2 q = obj.xy * (mod(uv.y, 2.) > .5 ? 1. : 1.) + uv.y * 77.; if (mod(uv.y, 2.) < .5) q = q.yx; float fib = n2(q * vec2(.05, 1.1)) * .6 + n2(q * vec2(.1, 2.3)) * .4, ring = fract(q.y * .11 + fbm(q * vec2(.01, .05)) * 2.);
+        c = mix(vec3(.50, .33, .16), vec3(.30, .17, .07), ring * .5) * (.66 + .5 * fib) * (.75 + .5 * fbm(q * .03)); c *= mix(1., .55, uv.x * abs(n0.z - 1.) * .5); n += vec3(0, (fib - .5) * .3, 0); wet = .10; dull = 16.;
+      } else if (k == 10) {                                    // paper
+        vec4 t = texture(label, uv, -.8); a = smoothstep(.35, .75, t.a); if (a < .02) discard; c = t.rgb / max(t.a, .05); c *= c;
+        vec2 q = uv * vec2(630., 370.); n = vec3(n.xy * 1.15 + (vec2(n2(q * .25), n2(q * .25 + 60.)) - .5) * .10 + (vec2(n2(q * .03), n2(q * .03 + 60.)) - .5) * .16, n.z); dull = 9.; wet = .05; ao = 1.05;
+      } else {                                                 // the back, painted onto the layers
+        c = texture(back, uv, -.7).rgb; c *= c; vec2 b = bump(backHigh, uv, 1.2); n = vec3(-b.x, b.y, -1. / (k == 7 ? 2.1 : 2.3)); dull = k == 7 ? 8. : 22.; wet = k == 7 ? .03 : .16; ao = 1.1; film = k == 7 ? 0. : .016;
+        vec2 p = uv * vec2(${W}., ${H}.);
+        if (k == 7) { float t = p.y < 990. ? 234. : 1046.; vec2 e = p - vec2(236., t); ao *= 1. - .5 * max(under(e.x, 42. * lean.x, 16.), under(e.y, 46. * lean.y, 16.));
+          for (int i = 0; i < 2; i++) { float d = i == 0 ? 7. : 40.; vec2 l = (p - lean * d * .9 - vec2(275., 1235.)) / vec2(630., 370.); float far = smoothstep(.55, 1., (l.x + l.y) * .5); if (l.x > -.1 && l.y > -.1 && l.x < 1.1 && l.y < 1.1) ao *= 1. - (i == 0 ? .5 : .42 * far) * texture(label, l, i == 0 ? 2.6 : 4.).a; } }
+        else if (p.x > 109. && p.x < 1465. && p.y > 107. && p.y < 1874.) { vec2 e = p - vec2(106., 104.); ao *= 1. - .48 * max(under(e.x, 42. * lean.x, 12.), under(e.y, 46. * lean.y, 12.)); }
+        float d = k == 7 ? 110. : p.x > 109. && p.x < 1465. ? 56. : 11., x = (p.x - ${W / 2}.) - d * (.9 * lean.x), y = .16 * ${H}. + 34. * (1. - x * x / 462400.) + d * lean.y * .9;
+        if (abs(x) < 690.) ao *= 1. - (k == 7 ? .26 : .42) * (1. - smoothstep(2., k == 7 ? 15. : 9., abs(p.y - y)));
+      }
+      n = normalize(rot * normalize(n));
+      vec3 g = normalize(rot * n0), to = vec3((lamp.x - .5) * ${(W / H).toFixed(5)}, lamp.y - .5, lamp.z) - vec3(at.xy, at.z * .6); to = normalize(to);
+      float lit = max(dot(n, to), 0.) / max(to.z, .35);
+      vec3 h = normalize(to + vec3(0, 0, 1));
+      float shine = max(pow(max(dot(n, h), 0.), dull) - pow(max(dot(g, h), 0.), dull) * (k == 2 || k == 8 ? .0 : 1.), 0.);
+      float pool = 1.1 - .3 * smoothstep(.2, 1.6, distance(at.xy, vec2((lamp.x - .5) * ${(W / H).toFixed(5)}, lamp.y - .5)));
+      if (k == 2 || k == 4 || k == 6) lit = lit * 1.05 + .16 + .12 * max(n.y, 0.);     // light off the wall gets round the sides
+      c = c * mix(1., lit, keep) * pool * ao + tint * wet * shine * (k == 1 ? ao : 1.);
+      if (mirror > 0. || film > 0.) {
+        vec3 d = reflect(vec3(0, 0, -1), n); float edge = pow(1. - max(n.z, 0.), 4.);
+        if (mirror > 0.) { vec3 metal = k == 8 ? vec3(.62, .60, .56) : vec3(1., .66, .23); c = mix(c, c * .50 + metal * metal * pow(room(d), vec3(1.25)) * (.12 + 1.15 * dot(c, vec3(.4))), mirror) + metal * edge * mirror * .25; }
+        if (film > 0.) {
+          vec3 eye = normalize(vec3(at.xy * .9, -1.6)), v = reflect(eye, normalize(mix(g, n, k == 1 ? .22 : .6)));
+          vec2 w = v.xy / max(v.z, .2) - vec2(.62, .30); float sheen = smoothstep(.34, .10, abs(w.x + w.y * .25)) * smoothstep(.75, .25, abs(w.y));
+          c += vec3(1., .97, .90) * (sheen * film * 1.5 + edge * .12 * film) * min(ao, 1.);
+        }
+      }
+      c = mix(c, 1. - exp(-c * 1.35), smoothstep(.55, 1.3, max(c.r, max(c.g, c.b))));     // highlights roll off, they don't clip
+      o = vec4(sqrt(clamp(c, 0., 1.)), 1) * a;
+    }`;
+
+  const start = async () => {
+    const cv = document.createElement("canvas"), gl = cv.getContext("webgl2", { antialias: true });
+    if (!gl) return;
+    const pics = await Promise.all(["frame.webp?v=3", "frame-height.webp", "angel.webp", "angel-height.webp"].map((s) => get("assets/" + s)));
+    const pr = gl.createProgram();
+    [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]].forEach(([k, t]) => { const s = gl.createShader(k); gl.shaderSource(s, t); gl.compileShader(s); gl.attachShader(pr, s); });
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(pr) || [...gl.getAttachedShaders(pr)].map((s) => gl.getShaderInfoLog(s)).join());
+    gl.useProgram(pr);
+    const u = (n) => gl.getUniformLocation(pr, n), at = { rot: u("rot"), view: u("view"), push: u("push"), lamp: u("lamp"), unit: u("unit"), res: u("res") };
+    const fine = gl.getExtension("EXT_texture_filter_anisotropic");
+    ["gilt", "giltHigh", "art", "artHigh", "back", "backHigh", "label"].forEach((n, i) => gl.uniform1i(u(n), i));
+    const load = (img, i) => {
+      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, i === 0 || i === 6);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    };
+    pics.forEach(load);
+    const [verts, idx] = build(pics[0], pics[1]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    [[3, 0], [3, 12], [2, 24], [1, 32]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 36, o); });
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+    const ROOM = 1.3;                                           // spare space round it, for when it swings out
+    let wide = 1, tall = 1;
+    const fit = () => {
+      wide = hang.clientWidth; tall = hang.clientHeight; const k = Math.min(2, devicePixelRatio || 1);
+      cv.width = Math.round(wide * ROOM * k); cv.height = Math.round(tall * ROOM * k); gl.viewport(0, 0, cv.width, cv.height);
+      gl.uniform4f(at.view, wide * ROOM / 2, tall * ROOM / 2, wide / W, 0); gl.uniform1f(at.unit, wide / W); gl.uniform1f(at.res, wide * k / W);
+    };
+    const rest = { x: 0.08, y: 1.12, tx: 0, ty: 0 }, now = { ...rest };
+    let aim = { ...rest }, over = false, on = false, id = 0, was = 0, angle = 0, speed = 0, goal = 0;
+    const show = () => {
+      const r = angle * Math.PI, edge = Math.abs(Math.sin(r)), calmer = 1 - edge * 0.7;
+      const y = r + now.ty * calmer * Math.PI / 180, x = now.tx * calmer * Math.PI / 180 + edge * 0.05, cy = Math.cos(y), sy = Math.sin(y), cx = Math.cos(x), sx = Math.sin(x);
+      gl.uniformMatrix3fv(at.rot, false, [cy, -sy * sx, -sy * cx, 0, cx, -sx, sy, cy * sx, cy * cx]);
+      gl.uniform1f(at.push, -edge * wide * 0.3); gl.uniform3f(at.lamp, now.x, now.y, 0.62);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_INT, 0);
+      const k = wide / 570, mx = (0.55 - now.x) * 34 * k, my = (now.y - 0.1) * 28 * k, thin = Math.max(Math.abs(Math.cos(r)), 0) * (1 - 0.09) + 0.09 + edge * 0.06;
+      far.style.transform = `translate(${(mx * (1 + edge)).toFixed(2)}px, ${(my * (1 + edge * 0.6)).toFixed(2)}px) scale(${thin.toFixed(4)}, ${(1 - edge * 0.05).toFixed(4)})`;
+      near.style.transform = `translate(${(mx * 0.3).toFixed(2)}px, ${(my * 0.28).toFixed(2)}px) scale(${thin.toFixed(4)}, ${(1 - edge * 0.05).toFixed(4)})`; near.style.opacity = (1 - edge * 0.55).toFixed(3);
+      glow.style.transform = `translate(${((now.x - 0.3) * 9).toFixed(3)}%, ${((1 - now.y) * 7).toFixed(3)}%)`;
+    };
+    const loop = (t) => {
+      if (!on) return void (id = 0);
+      const dt = Math.min(50, t - was || 16); was = t;
+      if (!over) aim = { x: 0.3 + 0.42 * Math.cos(t / 2600 + 2.6), y: 1.02 + 0.14 * Math.sin(t / 3400), tx: 1.2 * Math.sin(t / 3700), ty: 3 * Math.sin(t / 2900) };  // nobody's near, so it drifts
+      const f = 1 - Math.exp(-dt / 190);
+      for (const k in now) now[k] += (aim[k] - now[k]) * f;
+      for (let i = 0; i < 5; i++) { const s = dt / 5000; speed += ((goal - angle) * 15 - speed * 5.9) * s; angle += speed * s; }   // heavy, with a little swing at the end
+      show(); id = on ? requestAnimationFrame(loop) : 0;
+    };
+    fit(); show();
+    cv.className = "solid"; cv.ariaHidden = "true"; hang.append(cv); turn.classList.add("under");
+    addEventListener("resize", () => { fit(); show(); });
+    cv.addEventListener("webglcontextlost", () => { on = false; cv.remove(); flip.remove(); turn.classList.remove("under"); });   // back to the flat picture
+
+    // ---- turning it over ----
+    const flip = document.createElement("button");
+    flip.className = "flip"; flip.type = "button"; flip.ariaLabel = "Turn the painting over";
+    hang.append(flip);
+    const back = Promise.all(["back.webp", "back-height.webp", "label.webp"].map((s) => get("assets/" + s))).then((p) => p.forEach((i, n) => load(i, n + 4)));
+    back.catch(() => flip.remove());
+    flip.addEventListener("click", async (e) => {
+      await back;
+      const r = hang.getBoundingClientRect(), way = e.detail && e.clientX < r.left + r.width / 2 ? -1 : 1;    // the side you press goes away from you
+      goal += way; const seen = goal % 2 !== 0;
+      flip.ariaLabel = seen ? "The back reads: The Angel Binding Satan, Philip James de Loutherbourg, 1797. Turn it back round" : "Turn the painting over";
+      if (calm) { angle = goal; show(); }
+    });
+    if (calm) return;
+    new IntersectionObserver((es) => es.forEach((e) => { on = e.isIntersecting; if (on && !id) { was = 0; id = requestAnimationFrame(loop); } }), { rootMargin: "10% 0px" }).observe(hang);
+    if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      hang.addEventListener("pointermove", (e) => {
+        const r = hang.getBoundingClientRect(), x = clamp((e.clientX - r.left) / r.width), y = clamp(1 - (e.clientY - r.top) / r.height);
+        over = true; aim = { x: x - 0.2, y: y + 0.4, tx: (y - 0.5) * 11, ty: (x - 0.5) * 17 };
+      });
+      hang.addEventListener("pointerleave", () => { over = false; });
+    }
+  };
+  const go = () => start().catch((e) => console.warn("painting stays flat:", e.message));
+  if (document.readyState === "complete") go(); else addEventListener("load", go, { once: true });
+})();

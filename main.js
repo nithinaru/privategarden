@@ -171,10 +171,8 @@
       hang.addEventListener("pointerleave", () => { over = false; });
     }
   };
-  const plate = document.querySelector(".plate"), [hero, me] = all(".hang");
-  wrap(plate); setTimeout(() => wave(plate), 1400);
-  const later = () => {                                        // no webgl, no problem. the lit pictures stay
-    mount(hero, "angel").catch(() => {});
+  const later = () => {                                        // no webgl, no problem. the lit pictures stay. the big one's in painting.js
+    const me = document.querySelector(".about .hang");
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); mount(me).catch(() => {}); } }, { rootMargin: "80% 0px" });
     io.observe(me);
   };
