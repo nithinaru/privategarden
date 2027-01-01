@@ -207,7 +207,7 @@
         float x = p.x - ${fl(W / 2)} - 11. * .9 * lean.x, y = ${fl(0.16 * H)} + 34. * (1. - x * x / ${fl(WIRE * WIRE)}) + 10. * lean.y; if (abs(x) < ${fl(WIRE)}) ao *= 1. - .42 * (1. - smoothstep(2., 9., abs(p.y - y)));
       } else if (modern && k == 7) {                           // museum board, with the words printed on
         vec2 p = uv * vec2(${fl(W)}, ${fl(H)}); float tooth = fbm(p * .35); c = vec3(.80, .79, .765) * (.965 + .07 * tooth) * (.97 + .06 * fbm(p * .006));
-        float ink = texture(back, uv, -.6).a; c = mix(c, texture(back, uv, -.6).rgb / max(ink, .01) * .05 + .004, ink * (.985 + .015 * tooth));
+        float ink = texture(back, uv, -.6).a; c = mix(c, texture(back, uv, -.6).rgb / max(ink, .01) * .05 + .004, ink * (.95 + .05 * tooth));
         n = vec3((n2(p * .5) - .5) * .05, (n2(p * .5 + 70.) - .5) * .05, -1); dull = 12.; wet = .03; ao = 1.04;
         vec2 e = p - ${`vec2(${fl(HOLE[0])}, ${fl(HOLE[1])})`}, f = vec2(${fl(W)}, ${fl(H)}) - p - ${`vec2(${fl(HOLE[0])}, ${fl(HOLE[1])})`};
         ao *= 1. - .52 * max(under(e.x, 44. * lean.x, 17.), under(e.y, 48. * lean.y, 17.)); ao *= 1. - .22 * max(under(f.x, 4., 12.), under(f.y, 4., 12.));
@@ -385,12 +385,10 @@
   start().catch((e) => console.warn("the picture stays flat:", e.message));
   };
 
-  // the photo's back. it's just type, so it's drawn here in the site's own font
+  // the photo's back. marker on board, and the fountain printed in the corner
   const sunrise = async (W, H) => {
-    const c = document.createElement("canvas"), g = c.getContext("2d"), logo = await get("assets/fountain.webp"); c.width = W; c.height = H;
-    await document.fonts.load('500 190px "Host Grotesk"');
-    g.font = '500 190px "Host Grotesk", sans-serif'; g.letterSpacing = "-8px"; g.fillStyle = "#0a0a0a";
-    g.fillText("Senior Sunrise", 212, H - 464); g.fillText("May 29, 2026", 212, H - 270);
+    const c = document.createElement("canvas"), g = c.getContext("2d"), [pen, logo] = await Promise.all(["sunrise.webp", "fountain.webp"].map((s) => get("assets/" + s))); c.width = W; c.height = H;
+    g.drawImage(pen, 0, 0, W, H);
     for (let i = 0; i < 3; i++) g.drawImage(logo, 0, 0, logo.width / 16, logo.height, W - 212 - 210, H - 262 - 241, 210, 241);      // thin lines, so it's inked three times
     return [c];
   };
