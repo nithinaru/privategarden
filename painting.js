@@ -209,14 +209,39 @@
       o = vec4(sqrt(clamp(c, 0., 1.)), 1) * a;
     }`;
 
+  // the shadow. from every bit of wall, look back at the lamp and see how much of it the painting's blocking
+  const FLAT = `#version 300 es
+    uniform vec2 size; out vec2 p; void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1.; p = q * size; gl_Position = vec4(q, 0, 1); }`;
+  const CAST = `#version 300 es
+    precision highp float; in vec2 p; out vec4 o; uniform sampler2D gilt; uniform mat3 rot; uniform vec2 size, slant; uniform float gap;
+    float hit(vec3 a, vec3 d) {
+      vec3 i = 1. / (d + vec3(equal(d, vec3(0))) * 1e-5), m = -i * a, n = abs(i) * vec3(${W / 2 - BOX[0]}., ${(H / 2 - BOX[1]).toFixed(1)}, ${DEEP / 2}.), lo = m - n, hi = m + n;
+      float far = min(min(hi.x, hi.y), hi.z);
+      if (far > max(max(max(lo.x, lo.y), lo.z), 0.)) return smoothstep(0., 190., far);   // fades out where it'd touch the wall
+      float t = (54. - a.z) * i.z; if (t < 0.) return 0.;                     // missed the box, so try the carving that sticks out past it
+      vec2 q = (a + d * t).xy / vec2(${W}., -${H}.) + .5; return q == clamp(q, 0., 1.) ? textureLod(gilt, q, 3.).a * smoothstep(0., 130., t) : 0.;
+    }
+    float seen(float n, float wide, vec2 lean) { float s = 0.; for (float i = .5; i < n; i++) { float r = sqrt(i / n) * wide, t = i * 2.39996; s += hit(vec3(p, -gap) * rot, vec3(lean + r * vec2(cos(t), sin(t)), 1) * rot); } return s / n; }
+    void main() {
+      vec2 e = smoothstep(vec2(1), vec2(.8), abs(p) / size);
+      o = vec4(vec3(.004, .008, .18), 1) * (seen(40., .24, slant) * .52 + seen(28., 1.15, slant * .5) * .34) * e.x * e.y;
+    }`;
+  const SOFT = `#version 300 es
+    precision highp float; in vec2 p; out vec4 o; uniform sampler2D gilt; void main() { vec2 q = p * .5 + .5, d = .75 / vec2(textureSize(gilt, 0)); o = (texture(gilt, q + d) + texture(gilt, q - d) + texture(gilt, q + vec2(d.x, -d.y)) + texture(gilt, q + vec2(-d.x, d.y))) * .25; }`;
   const start = async () => {
     const cv = document.createElement("canvas"), gl = cv.getContext("webgl2", { antialias: true });
     if (!gl) return;
     const pics = await Promise.all(["frame.webp?v=3", "frame-height.webp", "angel.webp", "angel-height.webp"].map((s) => get("assets/" + s)));
-    const pr = gl.createProgram();
-    [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]].forEach(([k, t]) => { const s = gl.createShader(k); gl.shaderSource(s, t); gl.compileShader(s); gl.attachShader(pr, s); });
-    gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(pr) || [...gl.getAttachedShaders(pr)].map((s) => gl.getShaderInfoLog(s)).join());
+    const program = (...src) => {
+      const pr = gl.createProgram();
+      src.forEach((t, i) => { const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER); gl.shaderSource(s, t); gl.compileShader(s); gl.attachShader(pr, s); });
+      gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(pr) || [...gl.getAttachedShaders(pr)].map((s) => gl.getShaderInfoLog(s)).join());
+      return pr;
+    };
+    const pr = program(VERT, FRAG), cast = program(FLAT, CAST), soft = program(FLAT, SOFT);
+    const cu = Object.fromEntries(["rot", "size", "slant", "gap"].map((n) => [n, gl.getUniformLocation(cast, n)]));
+    gl.useProgram(soft); gl.uniform1i(gl.getUniformLocation(soft, "gilt"), 7); gl.uniform2f(gl.getUniformLocation(soft, "size"), 1, 1);
     gl.useProgram(pr);
     const u = (n) => gl.getUniformLocation(pr, n), at = { rot: u("rot"), view: u("view"), push: u("push"), lamp: u("lamp"), unit: u("unit"), res: u("res") };
     const fine = gl.getExtension("EXT_texture_filter_anisotropic");
@@ -235,11 +260,17 @@
     [[3, 0], [3, 12], [2, 24], [1, 32]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 36, o); });
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-    const ROOM = 1.3;                                           // spare space round it, for when it swings out
-    let wide = 1, tall = 1;
+    const ROOM = 1.9;                                           // spare space round it, for when it swings out and for its shadow
+    const dark = gl.createTexture(), pad = gl.createFramebuffer(); let wide = 1, tall = 1, dw = 1, dh = 1;
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, dark);
+    [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(([a, b]) => gl.texParameteri(gl.TEXTURE_2D, a, b));
     const fit = () => {
       wide = hang.clientWidth; tall = hang.clientHeight; const k = Math.min(2, devicePixelRatio || 1);
-      cv.width = Math.round(wide * ROOM * k); cv.height = Math.round(tall * ROOM * k); gl.viewport(0, 0, cv.width, cv.height);
+      cv.width = Math.round(wide * ROOM * k); cv.height = Math.round(tall * ROOM * k); 
+      dw = Math.round(wide * ROOM * 0.45); dh = Math.round(tall * ROOM * 0.45);      // it's all blur, so it can be small
+      gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, dark); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, dw, dh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, pad); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, dark, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.useProgram(pr);
       gl.uniform4f(at.view, wide * ROOM / 2, tall * ROOM / 2, wide / W, 0); gl.uniform1f(at.unit, wide / W); gl.uniform1f(at.res, wide * k / W);
     };
     const rest = { x: 0.08, y: 1.12, tx: 0, ty: 0 }, now = { ...rest };
@@ -247,12 +278,16 @@
     const show = () => {
       const r = angle * Math.PI, edge = Math.abs(Math.sin(r)), calmer = 1 - edge * 0.7;
       const y = r + now.ty * calmer * Math.PI / 180, x = now.tx * calmer * Math.PI / 180 + edge * 0.05, cy = Math.cos(y), sy = Math.sin(y), cx = Math.cos(x), sx = Math.sin(x);
-      gl.uniformMatrix3fv(at.rot, false, [cy, -sy * sx, -sy * cx, 0, cx, -sx, sy, cy * sx, cy * cx]);
-      gl.uniform1f(at.push, -edge * wide * 0.3); gl.uniform3f(at.lamp, now.x, now.y, 0.62);
-      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_INT, 0);
-      const k = wide / 570, mx = (0.55 - now.x) * 34 * k, my = (now.y - 0.1) * 28 * k, thin = Math.max(Math.abs(Math.cos(r)), 0) * (1 - 0.09) + 0.09 + edge * 0.06;
-      far.style.transform = `translate(${(mx * (1 + edge)).toFixed(2)}px, ${(my * (1 + edge * 0.6)).toFixed(2)}px) scale(${thin.toFixed(4)}, ${(1 - edge * 0.05).toFixed(4)})`;
-      near.style.transform = `translate(${(mx * 0.3).toFixed(2)}px, ${(my * 0.28).toFixed(2)}px) scale(${thin.toFixed(4)}, ${(1 - edge * 0.05).toFixed(4)})`; near.style.opacity = (1 - edge * 0.55).toFixed(3);
+      const turned = [cy, -sy * sx, -sy * cx, 0, cx, -sx, sy, cy * sx, cy * cx], back = -edge * wide * 0.3, u = W / wide * (1300 - back + 60) / 1300;
+      // the shadow first, small, then stretched over the wall
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(cast); gl.bindFramebuffer(gl.FRAMEBUFFER, pad); gl.viewport(0, 0, dw, dh);
+      gl.uniformMatrix3fv(cu.rot, false, turned); gl.uniform2f(cu.size, wide * ROOM / 2 * u, tall * ROOM / 2 * u); gl.uniform1f(cu.gap, DEEP / 2 + 26 + edge * 400);
+      gl.uniform2f(cu.slant, (now.x - 0.62) * 0.8, (now.y - 0.1) * 0.62); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(soft); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.useProgram(pr); gl.uniformMatrix3fv(at.rot, false, turned);
+      gl.uniform1f(at.push, back); gl.uniform3f(at.lamp, now.x, now.y, 0.62);
+      gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_INT, 0);
       glow.style.transform = `translate(${((now.x - 0.3) * 9).toFixed(3)}%, ${((1 - now.y) * 7).toFixed(3)}%)`;
     };
     const loop = (t) => {
@@ -265,9 +300,9 @@
       show(); id = on ? requestAnimationFrame(loop) : 0;
     };
     fit(); show();
-    cv.className = "solid"; cv.ariaHidden = "true"; hang.append(cv); turn.classList.add("under");
+    cv.className = "solid"; cv.ariaHidden = "true"; hang.append(cv); [turn, far, near].forEach((e) => e.classList.add("under"));
     addEventListener("resize", () => { fit(); show(); });
-    cv.addEventListener("webglcontextlost", () => { on = false; cv.remove(); flip.remove(); turn.classList.remove("under"); });   // back to the flat picture
+    cv.addEventListener("webglcontextlost", () => { on = false; cv.remove(); flip.remove(); [turn, far, near].forEach((e) => e.classList.remove("under")); });   // back to the flat picture
 
     // ---- turning it over ----
     const flip = document.createElement("button");
