@@ -94,6 +94,8 @@ canvas.gilt { animation: soften 1s ease-out; }
 .wide { position: relative; inset: auto; margin: 0; width: 100%; height: auto; aspect-ratio: 1981 / 1574; }
 .wide { align-self: center; }
 .wide .canvas { left: 4.392%; top: 6.036%; width: 91.166%; height: 87.865%; }
+/* its leaves hang over the edge a bit */
+.wide .gilt { z-index: 3; inset: -5%; width: 110%; height: 110%; }
 .wide .shade { left: -15.9%; top: -20.06%; width: 131.8%; height: 140.1%; }
 /* painting.js draws the solid one over the flat one. the button's the whole frame */
 .solid { position: absolute; max-width: none; pointer-events: none; animation: soften .6s ease-out; }
